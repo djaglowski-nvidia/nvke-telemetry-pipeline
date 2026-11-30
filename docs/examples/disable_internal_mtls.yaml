@@ -56,10 +56,6 @@ gateway_logs:
           blueprint/otlp_watchdog:
             tls:
               insecure: true
-              ca_file: null
-              cert_file: null
-              key_file: null
-              reload_interval: null
 
 gateway_metrics:
   kubernetes:
@@ -83,10 +79,6 @@ gateway_metrics:
           blueprint/otlp_watchdog:
             tls:
               insecure: true
-              ca_file: null
-              cert_file: null
-              key_file: null
-              reload_interval: null
 
 gateway_traces:
   kubernetes:
@@ -110,10 +102,6 @@ gateway_traces:
           blueprint/otlp_watchdog:
             tls:
               insecure: true
-              ca_file: null
-              cert_file: null
-              key_file: null
-              reload_interval: null
 
 daemonset:
   kubernetes:
@@ -176,10 +164,6 @@ daemonset:
         blueprint/otlp_watchdog:
           tls:
             insecure: true
-            ca_file: null
-            cert_file: null
-            key_file: null
-            reload_interval: null
   sidecar:
     kubernetes:
       volumeMounts: []
@@ -189,10 +173,6 @@ daemonset:
           blueprint/otlp_watchdog:
             tls:
               insecure: true
-              ca_file: null
-              cert_file: null
-              key_file: null
-              reload_interval: null
 
 large_target_metrics:
   kubernetes:
@@ -217,10 +197,6 @@ large_target_metrics:
           blueprint/otlp_watchdog:
             tls:
               insecure: true
-              ca_file: null
-              cert_file: null
-              key_file: null
-              reload_interval: null
 
 cluster_events:
   kubernetes:
@@ -245,7 +221,3 @@ cluster_events:
           blueprint/otlp_watchdog:
             tls:
               insecure: true
-              ca_file: null
-              cert_file: null
-              key_file: null
-              reload_interval: null
