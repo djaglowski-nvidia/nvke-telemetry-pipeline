@@ -50,7 +50,7 @@ are ready; certificates should show `READY=True`.
 
 ```text
 NAME                  MODE          VERSION   READY   AGE   IMAGE                                                                                         MANAGEMENT
-nktp-cluster-events   statefulset   0.164.0   2/2     23h   ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.164.0   managed
+nktp-cluster-events   statefulset   0.166.0   2/2     23h   ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.166.0   managed
 ...
 ```
 

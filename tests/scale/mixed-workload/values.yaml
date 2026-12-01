@@ -230,7 +230,7 @@ opentelemetry-kube-stack:
         labels:
           helm.sh/chart: '{{ include "opentelemetry-kube-stack.chart" . }}'
       spec:
-        image: otel/opentelemetry-collector-k8s:0.159.0
+        image: otel/opentelemetry-collector-k8s:0.166.0
         mode: deployment
         replicas: 8
         nodeSelector: *systemSelector

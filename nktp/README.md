@@ -516,7 +516,7 @@ The table explains when each image runs; Helm test images are excluded.
 | Full image reference | When it runs |
 | --- | --- |
 | `docker.io/grafana/otel-lgtm:0.41.0` | Runs only when `otel-lgtm.enabled=true` |
-| `ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.164.0` | Runs in Collector workloads and their sidecars |
+| `ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.166.0` | Runs in Collector workloads and their sidecars |
 | `ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.162.0` | Runs only when `opentelemetry-kube-stack.opentelemetry-operator.enabled=true` |
 | `ghcr.io/open-telemetry/opentelemetry-operator/target-allocator:0.162.0` | Runs by default for node, large-target, nodeless, and watchdog Collectors |
 | `quay.io/prometheus/blackbox-exporter:v0.29.1` | Runs only when `blackbox-exporter.enabled=true` |

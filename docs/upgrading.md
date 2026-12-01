@@ -86,7 +86,7 @@ no values file is needed.
 
 See [Configure node log checkpoints](guides/configure_daemonset_log_checkpoints.md)
 for storage options and verification, and the upstream
-[file log receiver README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.164.0/receiver/filelogreceiver/README.md#offset-tracking)
+[file log receiver README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/receiver/filelogreceiver/README.md#offset-tracking)
 for how file offsets are tracked and stored.
 
 To use a different host directory, set `hostPath.path` on the `log-checkpoints`

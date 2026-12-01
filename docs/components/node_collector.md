@@ -157,7 +157,7 @@ processor derives `k8s.deployment.name` from the ReplicaSet name, so it needs no
 ReplicaSet access. Extracting `k8s.deployment.uid`, or labels and annotations
 from Deployments or ReplicaSets, does need `get`, `list` and `watch` on `apps`
 ReplicaSets. Other extracted fields can need other resources; see the
-[`k8s_attributes` processor README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.164.0/processor/k8sattributesprocessor/README.md).
+[`k8s_attributes` processor README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/processor/k8sattributesprocessor/README.md).
 Apply the RBAC before enabling the processor.
 
 ### Option 1: bind to the Operator's service account
