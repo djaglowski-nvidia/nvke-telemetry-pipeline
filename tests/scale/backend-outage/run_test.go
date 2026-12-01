@@ -50,6 +50,8 @@ type run struct {
 	gatewayStart, clientStart          map[string]*dto.MetricFamily
 	outageEndGateway, outageEndScraper map[string]*dto.MetricFamily
 	backendDownAt                      time.Time
+	scraperEarlyAccept                 bool
+	gatewayEarlyAccept                 bool
 }
 
 func newRun(t *testing.T, ctx context.Context, config runConfig) *run {
@@ -105,6 +107,7 @@ func (r *run) setup() {
 	require.NoError(r.t, err)
 	scraper, err := deriveScraper(scraperSource, instrumentation, r.config.Scraper)
 	require.NoError(r.t, err)
+	r.scraperEarlyAccept, r.gatewayEarlyAccept = earlyAccept(&scraper.Spec.Config), earlyAccept(&gateway.Spec.Config)
 	scrapePath := filepath.Join(r.output, "prometheus-payload", "metrics.prom")
 	scrapeBytes, err := scrapePayload(r.config.ScrapeTemplate, scrapePath, r.config.ScrapeSeries)
 	require.NoError(r.t, err)
@@ -261,8 +264,8 @@ func (r *run) waitDelivery(gatewaySentBefore float64, duration time.Duration) (c
 	for {
 		// Read upstream first, so each reading includes what the previous
 		// Collector reports sent.
-		scraper := pointCounters(r.readMetrics(r.scraper[8888]))
-		gateway := pointCounters(r.readMetrics(r.gateway[8888]))
+		scraper := pointCounters(r.readMetrics(r.scraper[8888]), r.scraperEarlyAccept)
+		gateway := pointCounters(r.readMetrics(r.gateway[8888]), r.gatewayEarlyAccept)
 		backend := metricValue(r.readMetrics(r.backend[8888]), "otelcol_receiver_accepted_metric_points")
 		current := reading{scraper, gateway, backend}
 		if scraper.settled() && gateway.settled() && backend >= gateway.sent-gatewaySentBefore {

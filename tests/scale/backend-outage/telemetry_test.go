@@ -27,12 +27,15 @@ import (
 )
 
 // counters are one Collector's cumulative metric point counts and sending queue
-// size from its own telemetry.
+// size from its own telemetry. earlyAccept means the pipeline accepts points
+// before the exporter enqueues them; otherwise a failed enqueue refuses the
+// points at the receiver.
 type counters struct {
 	accepted, refused, sent, sendFailed, enqueueFailed, queueBytes float64
+	earlyAccept                                                    bool
 }
 
-func pointCounters(families map[string]*dto.MetricFamily) counters {
+func pointCounters(families map[string]*dto.MetricFamily, earlyAccept bool) counters {
 	return counters{
 		accepted:      metricValue(families, "otelcol_receiver_accepted_metric_points"),
 		refused:       metricValue(families, "otelcol_receiver_refused_metric_points"),
@@ -40,13 +43,22 @@ func pointCounters(families map[string]*dto.MetricFamily) counters {
 		sendFailed:    metricValue(families, "otelcol_exporter_send_failed_metric_points"),
 		enqueueFailed: metricValue(families, "otelcol_exporter_enqueue_failed_metric_points"),
 		queueBytes:    metricValue(families, "otelcol_exporter_queue_size"),
+		earlyAccept:   earlyAccept,
 	}
 }
 
-// unsettled returns the accepted points the exporter has not yet sent, failed,
-// or dropped. It is zero, with an empty queue, once the Collector has settled.
+// dropped returns the accepted points the exporter failed to send or enqueue.
+func (c counters) dropped() float64 {
+	if c.earlyAccept {
+		return c.sendFailed + c.enqueueFailed
+	}
+	return c.sendFailed
+}
+
+// unsettled returns the accepted points the exporter has not yet sent or
+// dropped. It is zero, with an empty queue, once the Collector has settled.
 func (c counters) unsettled() float64 {
-	return c.accepted - c.sent - c.sendFailed - c.enqueueFailed
+	return c.accepted - c.sent - c.dropped()
 }
 
 func (c counters) settled() bool { return c.queueBytes == 0 && c.unsettled() == 0 }
@@ -435,13 +447,13 @@ func capture(ctx context.Context, endpoint, profile, destination string) error {
 
 // deliverySummary estimates missing and duplicate points from each Collector's
 // own counters. Missing points are those the scraper refused, that either
-// exporter failed to send or enqueue, or that either Collector has not settled.
+// Collector dropped after accepting, or that either Collector has not settled.
 // Duplicates are points the gateway or backend accepted beyond what the
 // previous Collector reports sent; gatewaySentBefore is the gateway's sent count
 // when the backend started. Offsetting loss and duplication cannot be
 // distinguished.
 func deliverySummary(scraper, gateway counters, backend, gatewaySentBefore float64) map[string]int {
-	missing := scraper.refused + scraper.sendFailed + scraper.enqueueFailed + gateway.sendFailed + gateway.enqueueFailed + scraper.unsettled() + gateway.unsettled()
+	missing := scraper.refused + scraper.dropped() + gateway.dropped() + scraper.unsettled() + gateway.unsettled()
 	duplicates := max(0, gateway.accepted-scraper.sent) + max(0, backend-(gateway.sent-gatewaySentBefore))
 	return map[string]int{"missing_points_estimate": int(missing), "duplicate_points_estimate": int(duplicates)}
 }
@@ -611,13 +623,20 @@ func TestResourceSummary(t *testing.T) {
 }
 
 // TestDeliverySummary counts refused, failed, dropped, and unsettled points as
-// missing, and surplus acceptance at either hop as duplicates.
+// missing, and surplus acceptance at either hop as duplicates. Enqueue failures
+// count as drops only when the pipeline accepted the points first.
 func TestDeliverySummary(t *testing.T) {
-	scraper := counters{accepted: 1000, refused: 7, sent: 980, sendFailed: 10, enqueueFailed: 5}
-	gateway := counters{accepted: 984, sent: 970, sendFailed: 2, enqueueFailed: 1}
+	scraper := counters{accepted: 1000, refused: 7, sent: 980, sendFailed: 10, enqueueFailed: 5, earlyAccept: true}
+	gateway := counters{accepted: 984, sent: 970, sendFailed: 2, enqueueFailed: 1, earlyAccept: true}
 	result := deliverySummary(scraper, gateway, 300, 680)
 	assert.Equal(t, 7+10+5+2+1+5+11, result["missing_points_estimate"])
 	assert.Equal(t, 4+10, result["duplicate_points_estimate"])
+	// Here the 5 points that failed to enqueue are among the scraper's 7
+	// refusals, and the gateway's refusals are retried rather than lost.
+	refusing := counters{accepted: 990, refused: 7, sent: 980, sendFailed: 10, enqueueFailed: 5}
+	assert.True(t, refusing.settled())
+	result = deliverySummary(refusing, counters{accepted: 980, refused: 9, sent: 980, enqueueFailed: 9}, 980, 0)
+	assert.Equal(t, 7+10, result["missing_points_estimate"])
 	assert.False(t, scraper.settled())
 	assert.True(t, counters{accepted: 10, sent: 8, sendFailed: 2}.settled())
 	assert.False(t, counters{accepted: 10, sent: 10, queueBytes: 1}.settled())

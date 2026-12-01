@@ -554,6 +554,29 @@ func configureBatch(config *otelv1.Config, disableBatch bool) error {
 	return nil
 }
 
+// earlyAccept reports whether a pipeline accepts points before its exporter
+// enqueues them, as the batch processor and a queue_batch processor that does
+// not wait for the result do.
+func earlyAccept(config *otelv1.Config) bool {
+	for _, pipeline := range config.Service.Pipelines {
+		for _, name := range pipeline.Processors {
+			switch kind, _, _ := strings.Cut(name, "/"); kind {
+			case "batch":
+				return true
+			case "queue_batch":
+				var settings map[string]any
+				if config.Processors != nil {
+					settings, _ = config.Processors.Object[name].(map[string]any)
+				}
+				if wait, _ := settings["wait_for_result"].(bool); !wait {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // testManifest supplies a small installed Collector independent of
 // chart defaults. Expected manifests below describe the isolation changes in
 // full.
@@ -718,4 +741,23 @@ func TestBackendDerivation(t *testing.T) {
 	expected.Spec.Resources.Requests[corev1.ResourceMemory] = resource.MustParse("64Mi")
 	expected.Spec.Env = []corev1.EnvVar{{Name: "GOGC", Value: "50"}, {Name: "GOMEMLIMIT", Value: "53687091"}}
 	assert.Equal(t, expected, actual, "resizing must preserve the verification pipeline")
+}
+
+// TestEarlyAccept treats batch processors, and queue_batch processors that do
+// not wait for the result, as accepting points before the exporter enqueues
+// them.
+func TestEarlyAccept(t *testing.T) {
+	for _, test := range []struct {
+		processors, pipeline string
+		want                 bool
+	}{
+		{`{memory_limiter: {}}`, `[memory_limiter]`, false},
+		{`{memory_limiter: {}, batch: {}}`, `[memory_limiter, batch]`, true},
+		{`{queue_batch: {}}`, `[queue_batch]`, true},
+		{`{queue_batch/split: {wait_for_result: true}}`, `[queue_batch/split]`, false},
+	} {
+		var config otelv1.Config
+		require.NoError(t, yaml.Unmarshal([]byte(fmt.Sprintf("processors: %s\nservice: {pipelines: {metrics: {receivers: [prometheus], processors: %s, exporters: [otlp_grpc]}}}", test.processors, test.pipeline)), &config))
+		assert.Equal(t, test.want, earlyAccept(&config), test.pipeline)
+	}
 }
