@@ -40,6 +40,9 @@ tests:
           path: spec.config.processors.memory_limiter
           value: {check_interval: 500ms, limit_percentage: 80, spike_limit_percentage: 25}
       - equal:
+          path: spec.config.processors.queue_batch
+          value: {wait_for_result: true, batch: {sizer: items, min_size: 0, max_size: 8192, flush_timeout: 200ms}}
+      - equal:
           path: spec.targetAllocator.allocationStrategy
           value: consistent-hashing
       - equal:
@@ -70,7 +73,7 @@ tests:
           value:
             metrics:
               receivers: [prometheus]
-              processors: [memory_limiter, redaction/basic_v1]
+              processors: [memory_limiter, redaction/basic_v1, queue_batch]
               exporters: [otlp_grpc]
       - equal:
           path: spec.config.service.telemetry.resource

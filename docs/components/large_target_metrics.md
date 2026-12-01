@@ -35,7 +35,7 @@ to opt out, without changing the separate Target Allocator's priority.
 
 ## Sizing large scrapes
 
-A batch processor splits scrapes before queue admission. The memory limiter
+A `queue_batch` processor splits scrapes before queue admission. The memory limiter
 starts refusing above 7.8 GiB of Go heap, below the 12 GiB container limit.
 Autoscaling requires the Kubernetes resource metrics API and
 distributes whole targets. An individual endpoint must still fit in one
