@@ -3619,14 +3619,17 @@ matches the snapshot with default values:
           health_check:
             endpoint: 0.0.0.0:13133
         processors:
-          batch:
-            send_batch_max_size: 8192
-            send_batch_size: 8192
-            timeout: 0s
           memory_limiter:
             check_interval: 500ms
             limit_percentage: 80
             spike_limit_percentage: 15
+          queue_batch:
+            batch:
+              flush_timeout: 200ms
+              max_size: 8192
+              min_size: 0
+              sizer: items
+            wait_for_result: true
           redaction/basic_v1:
             allow_all_keys: true
             blocked_key_patterns:
@@ -3658,7 +3661,7 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - redaction/basic_v1
-                - batch
+                - queue_batch
               receivers:
                 - prometheus
           telemetry:
@@ -3962,6 +3965,13 @@ matches the snapshot with default values:
             check_interval: 500ms
             limit_percentage: 80
             spike_limit_percentage: 25
+          queue_batch:
+            batch:
+              flush_timeout: 200ms
+              max_size: 8192
+              min_size: 0
+              sizer: items
+            wait_for_result: true
           redaction/basic_v1:
             allow_all_keys: true
             blocked_key_patterns:
@@ -3988,6 +3998,7 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - redaction/basic_v1
+                - queue_batch
               receivers:
                 - prometheus
           telemetry:

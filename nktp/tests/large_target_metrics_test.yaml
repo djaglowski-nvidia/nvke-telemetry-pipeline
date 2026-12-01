@@ -82,9 +82,11 @@ tests:
             key_file: /etc/nktp/internal-tls/client/tls.key
             reload_interval: 1h
             server_name_override: nktp-gateway-metrics-collector
-      - equal:
+      - notExists:
           path: spec.config.processors.batch
-          value: {timeout: 0s, send_batch_size: 8192, send_batch_max_size: 8192}
+      - equal:
+          path: spec.config.processors.queue_batch
+          value: {wait_for_result: true, batch: {sizer: items, min_size: 0, max_size: 8192, flush_timeout: 200ms}}
       - equal:
           path: spec.config.exporters.otlp_grpc.sending_queue.queue_size
           value: 134217728
@@ -243,7 +245,7 @@ tests:
           value:
             metrics:
               receivers: [prometheus]
-              processors: [memory_limiter, redaction/basic_v1, batch]
+              processors: [memory_limiter, redaction/basic_v1, queue_batch]
               exporters: [otlp_grpc]
       - notExists:
           path: spec.config.exporters["otlp_grpc/watchdog"]

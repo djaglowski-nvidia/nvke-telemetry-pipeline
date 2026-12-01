@@ -168,6 +168,24 @@ reviews:
         must be runnable as written, and any `task` target referenced must
         exist in the relevant Taskfile. Do not comment on prose style.
 
+  pre_merge_checks:
+    custom_checks:
+      # The batch processor returns success before it exports, so a failed
+      # export never reaches the receiver. Exporters batch in their sending
+      # queues instead.
+      - name: "No batch processor in default pipelines"
+        mode: "error"
+        instructions: |
+          Fail if the pull request adds `batch`, or `batch/<name>`, to the
+          `processors` list of a pipeline under `service.pipelines` in
+          `nktp/values.yaml`, or under `pipelines` in a blueprint template in
+          `blueprints/`.
+
+          Pass otherwise. Do not count `sending_queue.batch` settings, or the
+          `batch` entries under `service.telemetry`, which configure the
+          Collector's own telemetry SDK rather than a pipeline. Other files are
+          out of scope.
+
   tools:
     gitleaks:
       enabled: true

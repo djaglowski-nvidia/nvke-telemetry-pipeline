@@ -2506,10 +2506,13 @@ large_target_metrics:
           check_interval: 500ms # Poll Go heap Alloc. Bursts can allocate between checks.
           limit_percentage: 80 # Hard heap threshold is 9.6Gi, leaving 2.4Gi below the container cap.
           spike_limit_percentage: 15 # Reserve 1.8Gi for spikes. Soft refusal threshold is 65% (7.8Gi).
-        batch:
-          timeout: 0s
-          send_batch_size: 8192
-          send_batch_max_size: 8192 # Split whole scrapes before admission to the exporter queue.
+        queue_batch: # Its default queue counts requests, so a whole scrape enters and leaves in pieces.
+          wait_for_result: true # Wait until every piece reaches the exporter, so refusals reach the receiver.
+          batch:
+            sizer: items
+            min_size: 0 # Pass pieces on at once. The exporter's sending queue batches them.
+            max_size: 8192 # Split each scrape into pieces of at most 8,192 data points.
+            flush_timeout: 200ms # Must be positive. Unused when min_size is 0.
       exporters:
         otlp_grpc:
           endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
@@ -2525,7 +2528,7 @@ large_target_metrics:
           sending_queue:
             block_on_overflow: true
             sizer: bytes # Counts serialized bytes. Go heap use can be several times larger.
-            queue_size: 134217728 # 128MiB serialized after the batch processor splits each scrape.
+            queue_size: 134217728 # 128MiB serialized after queue_batch splits each scrape.
             num_consumers: 32 # Bound concurrent exports to gateways during large scrapes.
             batch:
               sizer: bytes # Batch sizes use serialized bytes, matching queue accounting.
@@ -2564,7 +2567,7 @@ large_target_metrics:
         pipelines:
           metrics:
             receivers: [prometheus]
-            processors: [memory_limiter, redaction/basic_v1, batch]
+            processors: [memory_limiter, redaction/basic_v1, queue_batch]
             exporters: [otlp_grpc]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
   # keeps only error and slow traces, and exports over gRPC to nktp-watchdog-collector:4317.
@@ -2850,6 +2853,13 @@ nodeless_metrics:
           check_interval: 500ms # Poll Go heap Alloc. Bursts can allocate between checks.
           limit_percentage: 80 # Hard heap threshold, 819.2Mi. Leaves room below the container cap.
           spike_limit_percentage: 25 # Subtract from hard threshold for soft refusal at 55% (563.2Mi).
+        queue_batch: # Its default queue counts requests, so a whole scrape enters and leaves in pieces.
+          wait_for_result: true # Wait until every piece reaches the exporter, so refusals reach the receiver.
+          batch:
+            sizer: items
+            min_size: 0 # Pass pieces on at once. The exporter's sending queue batches them.
+            max_size: 8192 # Split each scrape into pieces of at most 8,192 data points.
+            flush_timeout: 200ms # Must be positive. Unused when min_size is 0.
       exporters:
         otlp_grpc:
           endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
@@ -2904,7 +2914,7 @@ nodeless_metrics:
         pipelines:
           metrics:
             receivers: [prometheus]
-            processors: [memory_limiter, redaction/basic_v1]
+            processors: [memory_limiter, redaction/basic_v1, queue_batch]
             exporters: [otlp_grpc]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
   # keeps only error and slow traces, and exports over gRPC to nktp-watchdog-collector:4317.
