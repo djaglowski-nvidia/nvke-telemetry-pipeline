@@ -16,7 +16,7 @@ namespace:
     image:
       registry: registry.k8s.io
       repository: kubectl
-      tag: v1.35.10
+      tag: v1.35.11
     resources:
       requests:
         cpu: 10m

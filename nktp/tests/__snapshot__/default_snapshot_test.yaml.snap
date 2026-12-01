@@ -153,7 +153,7 @@ matches the snapshot with default values:
                 - nktp-operator-controller-manager-service-cert
               command:
                 - kubectl
-              image: registry.k8s.io/kubectl:v1.35.10
+              image: registry.k8s.io/kubectl:v1.35.11
               name: delete-secrets
               resources:
                 limits:
@@ -188,7 +188,7 @@ matches the snapshot with default values:
                 - certificate.cert-manager.io/nktp-watchdog-ta-client-cert
               command:
                 - kubectl
-              image: registry.k8s.io/kubectl:v1.35.10
+              image: registry.k8s.io/kubectl:v1.35.11
               name: wait-for-operator-certificates
               resources:
                 limits:

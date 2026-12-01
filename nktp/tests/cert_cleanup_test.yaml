@@ -216,4 +216,4 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: mirror.example.com/kubectl:v1.35.10
+          value: mirror.example.com/kubectl:v1.35.11
