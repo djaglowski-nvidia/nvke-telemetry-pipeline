@@ -311,7 +311,7 @@ func (r *run) runBaseline() {
 		r.t.Fatal("baseline duplicate receipts")
 	}
 	if scraper.accepted < float64(r.config.ScrapeSeries) {
-		r.t.Fatal("baseline scraper accepted no complete scrape")
+		r.t.Fatal("no successful scrapes during baseline")
 	}
 	for _, endpoint := range []string{r.gateway[8888], r.scraper[8888]} {
 		metrics := r.readMetrics(endpoint)
@@ -389,8 +389,7 @@ func (r *run) outageAccepted() float64 {
 
 // waitForOutageScrape lets active input finish at least one outage scrape
 // before restoring the backend. Failed scrapes add only a few points, so the
-// scraper has accepted a full payload once its count grows by a scrape's
-// series.
+// count grows by a scrape's series only after a successful scrape.
 func (r *run) waitForOutageScrape() error {
 	err := wait.PollUntilContextTimeout(r.ctx, 250*time.Millisecond, r.config.VerificationTimeout, true, func(ctx context.Context) (bool, error) {
 		families, err := scrapeWithTimeout(ctx, "http://"+r.scraper[8888], r.config.VerificationTimeout)
