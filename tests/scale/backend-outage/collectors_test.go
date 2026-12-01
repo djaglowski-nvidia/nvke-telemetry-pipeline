@@ -37,7 +37,6 @@ type collectorOptions struct {
 
 type scraperOptions struct {
 	collectorOptions
-	RunID        string
 	Interval     time.Duration
 	Image        string
 	DisableBatch bool
@@ -486,8 +485,8 @@ func configureProfiling(config *otelv1.Config) {
 	}}
 }
 
-// deriveScraper retargets the installed scraper to the test payload and
-// adds delivery-verification instrumentation, applying requested overrides.
+// deriveScraper retargets the installed scraper to the test payload, applying
+// requested overrides.
 func deriveScraper(source, instrumentation *otelv1.OpenTelemetryCollector, options scraperOptions) (*otelv1.OpenTelemetryCollector, error) {
 	if options.Interval <= 0 {
 		return nil, fmt.Errorf("scrape interval must be positive")
@@ -498,19 +497,11 @@ func deriveScraper(source, instrumentation *otelv1.OpenTelemetryCollector, optio
 	}
 	if options.Image != "" {
 		out.Spec.Image = options.Image
-	} else {
-		out.Spec.Image = strings.Replace(out.Spec.Image, "/opentelemetry-collector-k8s:", "/opentelemetry-collector-contrib:", 1)
 	}
-	for _, entry := range out.Spec.Env {
-		if entry.Name == "OUTAGE_RUN_ID" {
-			return nil, fmt.Errorf("source uses reserved OUTAGE_RUN_ID environment variable")
-		}
-	}
-	out.Spec.Env = append(out.Spec.Env, corev1.EnvVar{Name: "OUTAGE_RUN_ID", Value: options.RunID})
 	if err := configureScrape(&out.Spec.Config, &instrumentation.Spec.Config, options.Interval); err != nil {
 		return nil, err
 	}
-	if err := instrumentScraper(&out.Spec.Config, &instrumentation.Spec.Config, options.DisableBatch); err != nil {
+	if err := configureBatch(&out.Spec.Config, options.DisableBatch); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -541,21 +532,12 @@ func configureScrape(config, instrumentation *otelv1.Config, interval time.Durat
 	return nil
 }
 
-// instrumentScraper adds scrape receipt counters and identifiers,
-// optionally removing batch processors while preserving exporter queue
-// batching.
-func instrumentScraper(config, instrumentation *otelv1.Config, disableBatch bool) error {
+// configureBatch optionally removes batch processors while preserving exporter
+// queue batching.
+func configureBatch(config *otelv1.Config, disableBatch bool) error {
 	if config.Processors == nil {
 		config.Processors = &otelv1.AnyConfig{Object: map[string]any{}}
 	}
-	for name, value := range instrumentation.Processors.DeepCopy().Object {
-		if _, exists := config.Processors.Object[name]; exists {
-			return fmt.Errorf("source uses reserved processor %s", name)
-		}
-		config.Processors.Object[name] = value
-	}
-	config.Connectors = instrumentation.Connectors.DeepCopy()
-	config.Exporters.Object["prometheus"] = instrumentation.Exporters.DeepCopy().Object["prometheus"]
 	pipeline := config.Service.Pipelines["metrics"]
 	if pipeline == nil || len(config.Service.Pipelines) != 1 {
 		return fmt.Errorf("source requires only the metrics pipeline")
@@ -568,9 +550,7 @@ func instrumentScraper(config, instrumentation *otelv1.Config, disableBatch bool
 			processors = append(processors, name)
 		}
 	}
-	pipeline.Processors = append(append([]string{"filter/scrape"}, processors...), "transform/identify")
-	pipeline.Exporters = []string{"otlp_grpc", "count/scrapes"}
-	config.Service.Pipelines["metrics/scrapes"] = instrumentation.Service.Pipelines["metrics/scrapes"].DeepCopy()
+	pipeline.Processors = processors
 	return nil
 }
 
@@ -694,7 +674,6 @@ func TestScraperDerivation(t *testing.T) {
 	source := testManifest(t, `prometheus: {target_allocator: {endpoint: production}, config: {global: {sample_limit: 200000}, scrape_configs: [{job_name: production}]}}`)
 	instrumentation, err := readCollector("scraper.yaml")
 	require.NoError(t, err)
-	testConfig := instrumentation.Spec.Config
 	for _, test := range []struct {
 		name, memory, image                             string
 		percent                                         float64
@@ -708,30 +687,25 @@ func TestScraperDerivation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			actual, err := deriveScraper(source, instrumentation, scraperOptions{
 				collectorOptions: collectorOptions{MemoryLimit: test.memory, QueuePercent: test.percent},
-				RunID:            "test-run", Interval: 2 * time.Second, Image: test.image, DisableBatch: test.disableBatch,
+				Interval:         2 * time.Second, Image: test.image, DisableBatch: test.disableBatch,
 			})
 			require.NoError(t, err)
 			expected := testExpected(t, "outage-scraper", `prometheus: {config: {global: {sample_limit: 200000}, scrape_configs: [{job_name: outage-scrape-server, metrics_path: /cgi-bin/metrics, scrape_interval: 2s, scrape_timeout: 2s, fallback_scrape_protocol: PrometheusText0.0.4, static_configs: [{targets: ["outage-scrape-server:8080"]}]}]}}`, "outage-gateway-collector:4317", collectorExpectation{
 				memory: test.wantMemory, request: test.wantRequest, runtime: test.wantRuntime,
 				image: test.wantImage, queue: test.wantQueue, spike: 25,
 			})
-			expected.Spec.Env = append(expected.Spec.Env, corev1.EnvVar{Name: "OUTAGE_RUN_ID", Value: "test-run"})
-			config := &expected.Spec.Config
-			for name, value := range testConfig.Processors.Object {
-				config.Processors.Object[name] = value
-			}
-			config.Connectors = testConfig.Connectors
-			config.Exporters.Object["prometheus"] = testConfig.Exporters.Object["prometheus"]
-			processors := []string{"filter/scrape", "memory_limiter", "batch", "transform/identify"}
 			if test.disableBatch {
-				delete(config.Processors.Object, "batch")
-				processors = []string{"filter/scrape", "memory_limiter", "transform/identify"}
+				delete(expected.Spec.Config.Processors.Object, "batch")
+				expected.Spec.Config.Service.Pipelines["metrics"].Processors = []string{"memory_limiter"}
 			}
-			config.Service.Pipelines["metrics"] = &otelv1.Pipeline{Receivers: []string{"prometheus"}, Processors: processors, Exporters: []string{"otlp_grpc", "count/scrapes"}}
-			config.Service.Pipelines["metrics/scrapes"] = &otelv1.Pipeline{Receivers: []string{"count/scrapes"}, Processors: []string{"transform/scrape_receipts", "delta_to_cumulative/scrapes"}, Exporters: []string{"prometheus"}}
 			assert.Equal(t, expected, actual)
 		})
 	}
+	installed := source.DeepCopy()
+	installed.Spec.Image = "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.166.0"
+	actual, err := deriveScraper(installed, instrumentation, scraperOptions{Interval: 2 * time.Second})
+	require.NoError(t, err)
+	assert.Equal(t, installed.Spec.Image, actual.Spec.Image, "the scraper runs the installed Collector's image")
 }
 
 func TestBackendDerivation(t *testing.T) {

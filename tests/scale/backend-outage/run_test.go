@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ type run struct {
 	report, phaseMetrics               map[string]any
 	monitor                            *monitor
 	volume                             *volumeMonitor
-	baseline, expected                 map[int]int
+	baselineAttempts                   int
 	scrapeAttempts                     int
 	baselineHeapPath                   string
 	gatewayStart, clientStart          map[string]*dto.MetricFamily
@@ -102,7 +103,6 @@ func (r *run) setup() {
 	require.NoError(r.t, err)
 	instrumentation, err := readCollector("scraper.yaml")
 	require.NoError(r.t, err)
-	r.config.Scraper.RunID = r.id
 	scraper, err := deriveScraper(scraperSource, instrumentation, r.config.Scraper)
 	require.NoError(r.t, err)
 	scrapePath := filepath.Join(r.output, "prometheus-payload", "metrics.prom")
@@ -133,8 +133,8 @@ func (r *run) setup() {
 		r.cluster.ready(r.t, r.ctx, name)
 	}
 	r.gateway = r.cluster.forward(r.t, r.ctx, "outage-gateway", 8888, 1777)
-	r.scraper = r.cluster.forward(r.t, r.ctx, "outage-scraper", 8888, 8889, 1777)
-	r.backend = r.cluster.forward(r.t, r.ctx, "outage-blackhole", 8888, 8889, 1777)
+	r.scraper = r.cluster.forward(r.t, r.ctx, "outage-scraper", 8888, 1777)
+	r.backend = r.cluster.forward(r.t, r.ctx, "outage-blackhole", 8888, 1777)
 	r.describeCollectors(gateway, scraper, backend, limiter, scrapeBytes)
 	if claim != nil {
 		r.volume, err = newVolumeMonitor(r.ctx, r.cluster, claim)
@@ -145,7 +145,7 @@ func (r *run) setup() {
 
 func (r *run) describeCollectors(gateway, scraper, backend *otelv1.OpenTelemetryCollector, limiter map[string]float64, scrapeBytes int64) {
 	r.report["scrape_bytes"], r.report["scrape_interval"] = scrapeBytes, r.config.ScrapeInterval.String()
-	r.report["verification_method"] = "received points per scrape timestamp; missing points and duplicates are estimates"
+	r.report["verification_method"] = "each Collector's own point counters; missing points and duplicates are estimates"
 	if r.queueOverhead() {
 		r.report["queue_overhead_settle_timeout"] = r.config.DrainTimeout.String()
 	} else {
@@ -246,76 +246,40 @@ func (r *run) pauseAndDrainScrapes() {
 	require.NoError(r.t, sleep(r.ctx, min(r.config.ScrapeInterval, 10*time.Second)+time.Second))
 }
 
-// waitDelivery polls per-scrape receipt totals, optionally requiring both
-// sending queues to drain before accepting delivery as complete. A nil expected
-// map refreshes recovery input because backpressure can delay scrape receipts.
-func (r *run) waitDelivery(expected map[int]int, duration time.Duration, drain bool) (map[int]int, error) {
+// waitDelivery polls each Collector's own point counters until the scraper and
+// gateway have settled every point they accepted and the backend has accepted
+// every point the gateway reports sent since gatewaySentBefore. Two consecutive
+// readings must agree, so a failed scrape arriving between reads cannot pass
+// as loss or duplication.
+func (r *run) waitDelivery(gatewaySentBefore float64, duration time.Duration) (counters, counters, float64, error) {
+	type reading struct {
+		scraper, gateway counters
+		backend          float64
+	}
 	deadline := time.Now().Add(duration)
-	last := map[int]int{}
-	refreshInput := expected == nil
+	var previous *reading
 	for {
-		var inputErr error
-		if refreshInput {
-			var updated map[int]int
-			updated, inputErr = r.recoveryInput()
-			if updated != nil {
-				expected, r.expected = updated, updated
+		// Read upstream first, so each reading includes what the previous
+		// Collector reports sent.
+		scraper := pointCounters(r.readMetrics(r.scraper[8888]))
+		gateway := pointCounters(r.readMetrics(r.gateway[8888]))
+		backend := metricValue(r.readMetrics(r.backend[8888]), "otelcol_receiver_accepted_metric_points")
+		current := reading{scraper, gateway, backend}
+		if scraper.settled() && gateway.settled() && backend >= gateway.sent-gatewaySentBefore {
+			if previous != nil && *previous == current {
+				return scraper, gateway, backend, nil
 			}
-		}
-		counts, err := r.readCounts(r.backend[8889], "outage_received_points_total")
-		if err == nil {
-			last = counts
-		}
-		if err == nil {
-			err = inputErr
-		}
-		result := receiptSummary(expected, last)
-		if err == nil && refreshInput {
-			accepted := int(metricValue(r.readMetrics(r.backend[8888]), "otelcol_receiver_accepted_metric_points"))
-			if result["received_points"] != accepted {
-				err = fmt.Errorf("receipt counts %d do not yet match backend accepted-point counter %d", result["received_points"], accepted)
-			}
-		}
-		if err == nil && result["missing_points_estimate"] == 0 {
-			if !drain || (metricValue(r.readMetrics(r.gateway[8888]), "otelcol_exporter_queue_size") == 0 && metricValue(r.readMetrics(r.scraper[8888]), "otelcol_exporter_queue_size") == 0) {
-				return last, nil
-			}
+			previous = &current
+		} else {
+			previous = nil
 		}
 		if time.Now().After(deadline) {
-			return last, fmt.Errorf("delivery counts=%v verification error=%v", result, err)
+			return scraper, gateway, backend, fmt.Errorf("delivery incomplete after %s: scraper %+v, gateway %+v, backend accepted %g", duration, scraper, gateway, backend)
 		}
 		if err := sleep(r.ctx, time.Second); err != nil {
-			return last, err
+			return scraper, gateway, backend, err
 		}
 	}
-}
-
-// recoveryInput finalizes produced counts after the backend can release blocked
-// scrapes. Missing and partial receipts remain errors until all payload requests
-// recorded at the final pause are accounted for or recovery times out.
-func (r *run) recoveryInput() (map[int]int, error) {
-	produced, err := r.readCounts(r.scraper[8889], "outage_scraped_points_total")
-	if err != nil {
-		return nil, err
-	}
-	expected := map[int]int{}
-	for id, points := range produced {
-		if _, existed := r.baseline[id]; !existed {
-			expected[id] = points
-		}
-	}
-	if len(expected) == 0 {
-		return expected, fmt.Errorf("no successful scrapes after baseline")
-	}
-	if len(produced) != r.scrapeAttempts {
-		return expected, fmt.Errorf("receipts account for %d of %d payload requests", len(produced), r.scrapeAttempts)
-	}
-	for id, points := range expected {
-		if points != r.config.ScrapeSeries {
-			return expected, fmt.Errorf("outage scrape %d has %d points, want %d", id, points, r.config.ScrapeSeries)
-		}
-	}
-	return expected, nil
 }
 
 // runBaseline verifies complete delivery without refusals or exporter
@@ -334,14 +298,20 @@ func (r *run) runBaseline() {
 	scraperCPU := (metricValue(endScraper, "otelcol_process_cpu_seconds") - metricValue(startScraper, "otelcol_process_cpu_seconds")) / seconds
 	r.setPhase("baseline_draining")
 	r.pauseAndDrainScrapes()
-	baselineReceived, err := r.waitDelivery(nil, r.config.VerificationTimeout, true)
+	if err := r.waitForFailedScrapes(2*r.config.ScrapeInterval + r.config.VerificationTimeout); err != nil {
+		r.t.Fatalf("baseline not healthy: %v", err)
+	}
+	scraper, gateway, backend, err := r.waitDelivery(0, r.config.VerificationTimeout)
 	if err != nil {
 		r.t.Fatalf("baseline not healthy: %v", err)
 	}
-	baseline := r.expected
+	r.baselineAttempts = r.scrapeAttempts
 	r.report["baseline_scrape_attempts"] = r.scrapeAttempts
-	if receiptSummary(baseline, baselineReceived)["duplicate_points_estimate"] != 0 {
+	if deliverySummary(scraper, gateway, backend, 0)["duplicate_points_estimate"] != 0 {
 		r.t.Fatal("baseline duplicate receipts")
+	}
+	if scraper.accepted < float64(r.config.ScrapeSeries) {
+		r.t.Fatal("baseline scraper accepted no complete scrape")
 	}
 	for _, endpoint := range []string{r.gateway[8888], r.scraper[8888]} {
 		metrics := r.readMetrics(endpoint)
@@ -357,9 +327,8 @@ func (r *run) runBaseline() {
 	}
 	baselineMemory := r.readMetrics(r.gateway[8888])
 	r.phaseMetrics["baseline"] = map[string]any{"gateway": phaseMetrics(startGateway, baselineMemory, "server"), "scraper": phaseMetrics(startScraper, r.readMetrics(r.scraper[8888]), "client")}
-	r.report["baseline_scrapes"] = baseline
-	r.t.Logf("baseline healthy: %d scrapes, gateway CPU %.2f, scraper CPU %.2f", len(baseline), gatewayCPU, scraperCPU)
-	r.baseline = baseline
+	r.report["baseline_accepted_points"] = scraper.accepted
+	r.t.Logf("baseline healthy: %d scrapes, gateway CPU %.2f, scraper CPU %.2f", r.baselineAttempts, gatewayCPU, scraperCPU)
 }
 
 func (r *run) takeBackendDown() {
@@ -382,20 +351,7 @@ func (r *run) runOutage() {
 		r.report["queue_overhead_scrapes_requested"] = r.config.OverheadScrapes
 		// Bound missing/failed scrapes independently of the outage duration.
 		inputDeadline := time.Now().Add(time.Duration(r.config.OverheadScrapes+1)*(r.config.ScrapeInterval) + r.config.VerificationTimeout)
-		for time.Now().Before(inputDeadline) {
-			counts, err := r.readCounts(r.scraper[8889], "outage_scraped_points_total")
-			if err != nil {
-				r.t.Fatal(err)
-			}
-			count := 0
-			for id, points := range counts {
-				if _, existed := r.baseline[id]; !existed && points == r.config.ScrapeSeries {
-					count++
-				}
-			}
-			if count >= r.config.OverheadScrapes {
-				break
-			}
+		for time.Now().Before(inputDeadline) && r.outageAccepted() < float64(r.config.OverheadScrapes*r.config.ScrapeSeries) {
 			if err := sleep(r.ctx, 250*time.Millisecond); err != nil {
 				r.t.Fatal(err)
 			}
@@ -412,29 +368,32 @@ func (r *run) runOutage() {
 	}
 	if !r.queueOverhead() {
 		if r.config.RecoveryInput {
-			_, err := r.waitForOutageScrape()
+			err := r.waitForOutageScrape()
 			require.NoError(r.t, err)
 		}
 		return // Finalize input after backpressure clears during recovery.
 	}
-	produced, err := r.readCounts(r.scraper[8889], "outage_scraped_points_total")
-	require.NoError(r.t, err)
-	expected, err := postBaselineScrapes(produced, r.baseline, r.config.ScrapeSeries, true)
-	require.NoError(r.t, err)
-	if len(expected) == 0 {
+	r.report["outage_scrape_attempts"] = r.scrapeAttempts - r.baselineAttempts
+	// Queue the stale markers of the first failed scrape before measuring.
+	require.NoError(r.t, r.waitForFailedScrapes(2*r.config.ScrapeInterval+r.config.VerificationTimeout))
+	if r.outageAccepted() < float64(r.config.ScrapeSeries) {
 		r.t.Fatal("no successful scrapes during outage")
 	}
-	r.report["outage_scrapes"] = expected
-	r.expected = expected
+}
+
+// outageAccepted returns the points the scraper has accepted since the backend
+// went down. The baseline's stale markers arrived before then.
+func (r *run) outageAccepted() float64 {
+	return metricValue(r.readMetrics(r.scraper[8888]), "otelcol_receiver_accepted_metric_points") - metricValue(r.clientStart, "otelcol_receiver_accepted_metric_points")
 }
 
 // waitForOutageScrape lets active input finish at least one outage scrape
-// before restoring the backend. Other in-flight scrapes remain in the counts
-// for final accounting after recovery.
-func (r *run) waitForOutageScrape() (map[int]int, error) {
-	var counts map[int]int
+// before restoring the backend. Failed scrapes add only a few points, so the
+// scraper has accepted a full payload once its count grows by a scrape's
+// series.
+func (r *run) waitForOutageScrape() error {
 	err := wait.PollUntilContextTimeout(r.ctx, 250*time.Millisecond, r.config.VerificationTimeout, true, func(ctx context.Context) (bool, error) {
-		families, err := scrapeWithTimeout(ctx, "http://"+r.scraper[8889], r.config.VerificationTimeout)
+		families, err := scrapeWithTimeout(ctx, "http://"+r.scraper[8888], r.config.VerificationTimeout)
 		if err != nil {
 			var transportErr *url.Error
 			if errors.As(err, &transportErr) && ctx.Err() == nil {
@@ -442,38 +401,13 @@ func (r *run) waitForOutageScrape() (map[int]int, error) {
 			}
 			return false, err
 		}
-		counts, err = receiptCounts(families, "outage_scraped_points_total", r.id)
-		if err != nil {
-			return false, err
-		}
-		for id, points := range counts {
-			if _, existed := r.baseline[id]; !existed && points == r.config.ScrapeSeries {
-				return true, nil
-			}
-		}
-		return false, nil
+		accepted := metricValue(families, "otelcol_receiver_accepted_metric_points") - metricValue(r.clientStart, "otelcol_receiver_accepted_metric_points")
+		return accepted >= float64(r.config.ScrapeSeries), nil
 	})
 	if err != nil {
-		return counts, fmt.Errorf("waiting for a completed outage scrape: %w", err)
+		return fmt.Errorf("waiting for a completed outage scrape: %w", err)
 	}
-	return counts, nil
-}
-
-// postBaselineScrapes retains every successful input scrape after baseline.
-// Counts can be partial while input is active; final verification requires
-// complete scrapes so recovery traffic cannot be silently excluded.
-func postBaselineScrapes(produced, baseline map[int]int, series int, complete bool) (map[int]int, error) {
-	expected := map[int]int{}
-	for id, points := range produced {
-		if _, existed := baseline[id]; existed {
-			continue
-		}
-		if complete && points != series {
-			return nil, fmt.Errorf("scrape %d has %d points, want %d", id, points, series)
-		}
-		expected[id] = points
-	}
-	return expected, nil
+	return nil
 }
 
 // queueOverheadState saves a goroutine profile and checks a single pair of
@@ -495,17 +429,14 @@ func (r *run) queueOverheadState(ctx context.Context, phase string) (string, flo
 	if err != nil {
 		return "", 0, err
 	}
-	points := 0
-	for _, count := range r.expected {
-		points += count
-	}
+	points := int(metricValue(scraper, "otelcol_receiver_accepted_metric_points") - metricValue(r.clientStart, "otelcol_receiver_accepted_metric_points"))
 	return queueOverheadReady(r.gatewayStart, gateway, r.clientStart, scraper, points, goroutines), metricValue(gateway, "otelcol_exporter_queue_size"), nil
 }
 
 func (r *run) waitForRequests() (bool, string) {
 	r.t.Helper()
 	r.setPhase("outage_draining_requests")
-	if len(r.expected) != r.config.OverheadScrapes {
+	if r.scrapeAttempts-r.baselineAttempts != r.config.OverheadScrapes {
 		return false, "scrape count differs from requested count"
 	}
 	ready, reason, err := waitForQueueOverhead(r.ctx, r.config.DrainTimeout, func(ctx context.Context) (string, error) {
@@ -548,10 +479,7 @@ func (r *run) estimateQueueOverhead(queueOnlyReady bool, queueOnlyReason, outage
 	r.t.Helper()
 	estimate := map[string]any{"valid": false, "reason": queueOnlyReason}
 	if queueOnlyReady {
-		points := 0
-		for _, count := range r.expected {
-			points += count
-		}
+		points := int(r.outageAccepted())
 		finalReason, queueBytes, err := r.queueOverheadState(r.ctx, "queue-overhead-after-gc")
 		require.NoError(r.t, err)
 		baselineHeap, baselineErr := sampledHeap(r.baselineHeapPath)
@@ -596,53 +524,50 @@ func (r *run) runRecovery() {
 	require.NoError(r.t, r.cluster.scaleBackend(r.ctx, 1))
 	r.cluster.ready(r.t, r.ctx, "outage-blackhole")
 	r.report["backend_down_seconds"] = time.Since(r.backendDownAt).Seconds()
-	backend := r.cluster.forward(r.t, r.ctx, "outage-blackhole", 8888, 8889, 1777)
+	backend := r.cluster.forward(r.t, r.ctx, "outage-blackhole", 8888, 1777)
 	r.backend = backend
 	r.monitor.setBackend(backend[1777])
 	r.setPhase("recovery")
 	start := time.Now()
 	drainStart := start
-	var before map[int]int
 	if r.config.RecoveryInput {
-		var err error
-		before, err = r.readCounts(r.scraper[8889], "outage_scraped_points_total")
+		outageAttempts, err := r.servedRequests()
 		require.NoError(r.t, err)
+		r.report["outage_scrape_attempts"] = outageAttempts - r.baselineAttempts
 		require.NoError(r.t, sleep(r.ctx, r.config.Recovery))
 		r.report["recovery_input_seconds"] = time.Since(start).Seconds()
 		r.setPhase("recovery_draining")
 		drainStart = time.Now()
 		r.pauseAndDrainScrapes()
+		r.report["recovery_scrape_attempts"] = r.scrapeAttempts - outageAttempts
+	} else {
+		r.report["outage_scrape_attempts"] = r.scrapeAttempts - r.baselineAttempts
 	}
-	received, deliveryErr := r.waitDelivery(nil, r.config.VerificationTimeout, true)
+	// Nothing reaches a backend while it is down, so the restored backend counts
+	// only what the gateway sends after this.
+	gatewaySentBefore := metricValue(r.gatewayStart, "otelcol_exporter_sent_metric_points")
+	deliveryErr := r.waitForFailedScrapes(2*r.config.ScrapeInterval + r.config.VerificationTimeout)
+	scraper, gateway, received, err := r.waitDelivery(gatewaySentBefore, r.config.VerificationTimeout)
+	if deliveryErr == nil {
+		deliveryErr = err
+	}
 	if r.config.RecoveryInput {
 		r.report["recovery_drain_seconds"] = time.Since(drainStart).Seconds()
-		outageScrapes, recoveryScrapes := map[int]int{}, map[int]int{}
-		for id, points := range r.expected {
-			if _, existed := before[id]; existed {
-				outageScrapes[id] = points
-			} else {
-				recoveryScrapes[id] = points
-			}
-		}
-		r.report["outage_scrapes"] = outageScrapes
-		r.report["recovery_scrapes"] = recoveryScrapes
-	} else {
-		r.report["outage_scrapes"] = r.expected
 	}
-	r.report["post_baseline_scrape_attempts"] = r.scrapeAttempts - len(r.baseline)
+	r.report["post_baseline_scrape_attempts"] = r.scrapeAttempts - r.baselineAttempts
 	r.report["recovery_seconds"] = time.Since(start).Seconds()
-	result := receiptSummary(r.expected, received)
+	result := deliverySummary(scraper, gateway, received, gatewaySentBefore)
+	result["scrapes"] = r.scrapeAttempts - r.baselineAttempts
+	result["attempted_points"] = int(scraper.accepted + scraper.refused - metricValue(r.clientStart, "otelcol_receiver_accepted_metric_points") - metricValue(r.clientStart, "otelcol_receiver_refused_metric_points"))
+	result["received_points"] = int(received)
 	r.report["result"] = result
-	r.report["received_points_by_scrape"] = received
+	if deliveryErr == nil && result["missing_points_estimate"] != 0 {
+		deliveryErr = fmt.Errorf("%d points missing", result["missing_points_estimate"])
+	}
 	r.report["verification_complete"] = deliveryErr == nil
 	if deliveryErr != nil {
 		r.report["verification_error"] = deliveryErr.Error()
 		r.t.Errorf("recovery: %v", deliveryErr)
-	}
-	backendMetrics := r.readMetrics(backend[8888])
-	result["backend_received_points_including_duplicates"] = int(metricValue(backendMetrics, "otelcol_receiver_accepted_metric_points"))
-	if deliveryErr == nil && result["backend_received_points_including_duplicates"] != result["received_points"] {
-		r.t.Error("receipt counts disagree with backend accepted-point counter")
 	}
 	r.recordRecoveryImpact()
 }
@@ -699,75 +624,54 @@ func TestCollectorReporting(t *testing.T) {
 	}
 }
 
-// TestRecoveryInputAccounting reproduces a partial receipt snapshot followed by
-// completed and newly reported scrapes after backpressure clears. Empty queues
-// and matching backend counters must not hide an entirely unreported attempt.
-func TestRecoveryInputAccounting(t *testing.T) {
-	inputReads := 0
+// TestDeliveryWait replays telemetry in which the scraper first has points in
+// flight and the restored backend then lags the gateway. Delivery settles only
+// after two matching readings, and a queue that never drains fails the bounded
+// wait.
+func TestDeliveryWait(t *testing.T) {
+	var scraperReads, backendReads atomic.Int32
+	var stuck atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		values := map[string]float64{}
 		switch req.URL.Path {
-		case "/input/metrics":
-			inputReads++
-			_, err := fmt.Fprintln(w, "# TYPE outage_scraped_points_total counter")
-			assert.NoError(t, err)
-			for id := 0; id <= 4; id++ {
-				points := 100
-				if inputReads < 3 {
-					if id > 2 && inputReads == 1 {
-						continue
-					}
-					if id == 2 && inputReads == 2 {
-						points = 98
-					}
-				}
-				_, err := fmt.Fprintf(w, "outage_scraped_points_total{run_id=\"run\",sequence=\"%d\"} %d\n", id, points)
-				assert.NoError(t, err)
+		case "/scraper/metrics":
+			values = map[string]float64{"otelcol_receiver_accepted_metric_points": 1000, "otelcol_exporter_sent_metric_points": 990, "otelcol_exporter_send_failed_metric_points": 10}
+			if scraperReads.Add(1) == 1 || stuck.Load() {
+				values["otelcol_exporter_sent_metric_points"], values["otelcol_exporter_queue_size"] = 900, 4096
 			}
-		case "/receipts/metrics":
-			_, err := fmt.Fprintln(w, "# TYPE outage_received_points_total counter")
-			assert.NoError(t, err)
-			lastID := 4
-			if inputReads == 1 {
-				lastID = 2
-			}
-			for id := 1; id <= lastID; id++ {
-				_, err := fmt.Fprintf(w, "outage_received_points_total{run_id=\"run\",sequence=\"%d\"} 100\n", id)
-				assert.NoError(t, err)
-			}
+		case "/gateway/metrics":
+			values = map[string]float64{"otelcol_receiver_accepted_metric_points": 995, "otelcol_exporter_sent_metric_points": 995}
 		case "/backend/metrics":
-			accepted := 400
-			if inputReads == 1 {
-				accepted = 200
+			values = map[string]float64{"otelcol_receiver_accepted_metric_points": 700}
+			if backendReads.Add(1) <= 2 {
+				values["otelcol_receiver_accepted_metric_points"] = 600
 			}
-			_, err := fmt.Fprintf(w, "# TYPE otelcol_receiver_accepted_metric_points counter\notelcol_receiver_accepted_metric_points %d\n", accepted)
-			assert.NoError(t, err)
-		default:
-			_, err := fmt.Fprintln(w, "# TYPE otelcol_exporter_queue_size gauge\notelcol_exporter_queue_size 0")
+		}
+		for name, value := range values {
+			kind := "counter"
+			if name == "otelcol_exporter_queue_size" {
+				kind = "gauge"
+			}
+			_, err := fmt.Fprintf(w, "# TYPE %s %s\n%s %g\n", name, kind, name, value)
 			assert.NoError(t, err)
 		}
 	}))
 	t.Cleanup(server.Close)
 	address := strings.TrimPrefix(server.URL, "http://")
-	r := run{t: t, ctx: t.Context(), id: "run", config: runConfig{ScrapeSeries: 100, VerificationTimeout: time.Second},
-		report: map[string]any{}, baseline: map[int]int{0: 100}, scrapeAttempts: 5, expected: map[int]int{1: 100, 2: 98},
-		scraper: map[int]string{8889: address + "/input", 8888: address + "/scraper"},
+	r := run{t: t, ctx: t.Context(),
+		scraper: map[int]string{8888: address + "/scraper"},
 		gateway: map[int]string{8888: address + "/gateway"},
-		backend: map[int]string{8889: address + "/receipts", 8888: address + "/backend"},
+		backend: map[int]string{8888: address + "/backend"},
 	}
-	received, err := r.waitDelivery(nil, 4*time.Second, true)
+	// The gateway sent 300 points to the backend before it restarted, so the
+	// restored backend must count 695.
+	scraper, gateway, backend, err := r.waitDelivery(300, 10*time.Second)
 	require.NoError(t, err)
-	assert.Equal(t, map[int]int{1: 100, 2: 100, 3: 100, 4: 100}, r.expected)
-	summary := receiptSummary(r.expected, received)
-	assert.Equal(t, 400, summary["attempted_points"])
-	assert.Equal(t, 400, summary["received_points"])
-	assert.Zero(t, summary["missing_points_estimate"])
-	assert.Zero(t, summary["duplicate_points_estimate"])
-	// The queues and visible receipts are complete, but an additional payload
-	// request must still prevent success until the bounded wait expires.
-	r.scrapeAttempts = 6
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	r.ctx = ctx
-	_, err = r.waitDelivery(nil, time.Second, true)
-	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, int32(4), scraperReads.Load(), "settled on the third reading, confirmed on the fourth")
+	summary := deliverySummary(scraper, gateway, backend, 300)
+	assert.Equal(t, 10, summary["missing_points_estimate"])
+	assert.Equal(t, 5+5, summary["duplicate_points_estimate"])
+	stuck.Store(true)
+	_, _, _, err = r.waitDelivery(300, 1500*time.Millisecond)
+	require.ErrorContains(t, err, "delivery incomplete")
 }

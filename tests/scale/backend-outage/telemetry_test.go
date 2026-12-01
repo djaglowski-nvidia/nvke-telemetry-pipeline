@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -27,13 +26,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func (r *run) readCounts(endpoint, name string) (map[int]int, error) {
-	families, err := scrapeWithTimeout(r.ctx, "http://"+endpoint, r.config.VerificationTimeout)
-	if err != nil {
-		return nil, err
-	}
-	return receiptCounts(families, name, r.id)
+// counters are one Collector's cumulative metric point counts and sending queue
+// size from its own telemetry.
+type counters struct {
+	accepted, refused, sent, sendFailed, enqueueFailed, queueBytes float64
 }
+
+func pointCounters(families map[string]*dto.MetricFamily) counters {
+	return counters{
+		accepted:      metricValue(families, "otelcol_receiver_accepted_metric_points"),
+		refused:       metricValue(families, "otelcol_receiver_refused_metric_points"),
+		sent:          metricValue(families, "otelcol_exporter_sent_metric_points"),
+		sendFailed:    metricValue(families, "otelcol_exporter_send_failed_metric_points"),
+		enqueueFailed: metricValue(families, "otelcol_exporter_enqueue_failed_metric_points"),
+		queueBytes:    metricValue(families, "otelcol_exporter_queue_size"),
+	}
+}
+
+// unsettled returns the accepted points the exporter has not yet sent, failed,
+// or dropped. It is zero, with an empty queue, once the Collector has settled.
+func (c counters) unsettled() float64 {
+	return c.accepted - c.sent - c.sendFailed - c.enqueueFailed
+}
+
+func (c counters) settled() bool { return c.queueBytes == 0 && c.unsettled() == 0 }
 
 // readMetrics reads a Collector telemetry endpoint, failing the test on
 // scrape errors.
@@ -42,32 +58,6 @@ func (r *run) readMetrics(endpoint string) map[string]*dto.MetricFamily {
 	metrics, err := scrape(r.ctx, "http://"+endpoint)
 	require.NoError(r.t, err)
 	return metrics
-}
-
-func receiptCounts(families map[string]*dto.MetricFamily, name, run string) (map[int]int, error) {
-	delivered := map[int]int{}
-	family := families[name]
-	if family == nil {
-		return nil, fmt.Errorf("counter %s absent", name)
-	}
-	if family.GetType() != dto.MetricType_COUNTER {
-		return nil, fmt.Errorf("verification receipt metric must be a counter")
-	}
-	for _, metric := range family.GetMetric() {
-		labels := map[string]string{}
-		for _, label := range metric.GetLabel() {
-			labels[label.GetName()] = label.GetValue()
-		}
-		if labels["run_id"] == run {
-			sequence, err := strconv.Atoi(labels["sequence"])
-			value := metric.GetCounter().GetValue()
-			if err != nil || sequence < 0 || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || math.Trunc(value) != value {
-				return nil, fmt.Errorf("invalid verification counter sequence=%q value=%g", labels["sequence"], value)
-			}
-			delivered[sequence] += int(value)
-		}
-	}
-	return delivered, nil
 }
 
 type rpcObservation struct {
@@ -443,20 +433,17 @@ func capture(ctx context.Context, endpoint, profile, destination string) error {
 	return closeErr
 }
 
-// receiptSummary estimates missing and duplicate points from totals per
-// scrape; offsetting loss and duplication within one scrape cannot be
+// deliverySummary estimates missing and duplicate points from each Collector's
+// own counters. Missing points are those the scraper refused, that either
+// exporter failed to send or enqueue, or that either Collector has not settled.
+// Duplicates are points the gateway or backend accepted beyond what the
+// previous Collector reports sent; gatewaySentBefore is the gateway's sent count
+// when the backend started. Offsetting loss and duplication cannot be
 // distinguished.
-func receiptSummary(expected, received map[int]int) map[string]int {
-	result := map[string]int{"attempted_points": 0, "received_points": 0, "delivered_points_estimate": 0, "duplicate_points_estimate": 0, "missing_points_estimate": 0, "scrapes": len(expected)}
-	for id, points := range expected {
-		count := received[id]
-		result["attempted_points"] += points
-		result["received_points"] += count
-		result["delivered_points_estimate"] += min(points, count)
-		result["duplicate_points_estimate"] += max(0, count-points)
-		result["missing_points_estimate"] += max(0, points-count)
-	}
-	return result
+func deliverySummary(scraper, gateway counters, backend, gatewaySentBefore float64) map[string]int {
+	missing := scraper.refused + scraper.sendFailed + scraper.enqueueFailed + gateway.sendFailed + gateway.enqueueFailed + scraper.unsettled() + gateway.unsettled()
+	duplicates := max(0, gateway.accepted-scraper.sent) + max(0, backend-(gateway.sent-gatewaySentBefore))
+	return map[string]int{"missing_points_estimate": int(missing), "duplicate_points_estimate": int(duplicates)}
 }
 
 // testMetrics parses telemetry examples shared by the measurement
@@ -623,15 +610,15 @@ func TestResourceSummary(t *testing.T) {
 	assert.Equal(t, float64(75), gateway["peak_queue_percent"])
 }
 
-func TestReceiptAccounting(t *testing.T) {
-	result := receiptSummary(map[int]int{1: 800, 2: 800}, map[int]int{1: 1600, 2: 400})
-	for name, want := range map[string]int{"attempted_points": 1600, "received_points": 2000, "delivered_points_estimate": 1200, "duplicate_points_estimate": 800, "missing_points_estimate": 400} {
-		assert.Equal(t, want, result[name], name)
-	}
-	families := testMetrics(t, "# TYPE outage_received_points_total counter\noutage_received_points_total{run_id=\"run\",sequence=\"123\"} 800\noutage_received_points_total{run_id=\"other\",sequence=\"124\"} 800\n")
-	counts, err := receiptCounts(families, "outage_received_points_total", "run")
-	require.NoError(t, err)
-	assert.Equal(t, map[int]int{123: 800}, counts)
-	_, err = receiptCounts(nil, "outage_received_points_total", "run")
-	assert.Error(t, err)
+// TestDeliverySummary counts refused, failed, dropped, and unsettled points as
+// missing, and surplus acceptance at either hop as duplicates.
+func TestDeliverySummary(t *testing.T) {
+	scraper := counters{accepted: 1000, refused: 7, sent: 980, sendFailed: 10, enqueueFailed: 5}
+	gateway := counters{accepted: 984, sent: 970, sendFailed: 2, enqueueFailed: 1}
+	result := deliverySummary(scraper, gateway, 300, 680)
+	assert.Equal(t, 7+10+5+2+1+5+11, result["missing_points_estimate"])
+	assert.Equal(t, 4+10, result["duplicate_points_estimate"])
+	assert.False(t, scraper.settled())
+	assert.True(t, counters{accepted: 10, sent: 8, sendFailed: 2}.settled())
+	assert.False(t, counters{accepted: 10, sent: 10, queueBytes: 1}.settled())
 }
