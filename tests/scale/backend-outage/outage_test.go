@@ -27,7 +27,7 @@ var outageScraperMemoryLimit = flag.String("outage-scraper-memory-limit", "8Gi",
 var outageScrapeInterval = flag.Duration("outage-scrape-interval", 30*time.Second, "Prometheus scrape interval")
 var outageScrapeTemplate = flag.String("outage-scrape-template", "metrics-ksm-mixed.prom", "Prometheus template path (relative to tests/scale/backend-outage unless absolute)")
 var outageScrapeSeries = flag.Int("outage-scrape-series", 175000, "total series per scrape, expanded from the selected scrape template")
-var outageVerificationScrapeTimeout = flag.Duration("outage-verification-scrape-timeout", 60*time.Second, "timeout for delivery verification and individual receipt-counter requests")
+var outageVerificationScrapeTimeout = flag.Duration("outage-verification-scrape-timeout", 60*time.Second, "timeout for delivery verification and for waiting on a successful outage scrape")
 var outageMode = flag.String("outage-mode", "outage", "test mode: outage or queue-overhead")
 var outageDuration = flag.Duration("outage-duration", 2*time.Minute, "backend downtime in outage mode only")
 var outageBaseline = flag.Duration("outage-baseline", 2*time.Minute, "healthy baseline scraping duration")
@@ -48,7 +48,7 @@ var outageGatewaySpikePercent = flag.Int("outage-gateway-spike-percent", -1, "ga
 var outageGatewayStorage = flag.String("outage-gateway-storage", "", "gateway persistent queue PVC size, e.g. 1Gi (empty uses in-memory queue)")
 var outageGatewayStorageClass = flag.String("outage-gateway-storage-class", "", "persistent queue StorageClass (empty uses cluster default)")
 
-var outageScraperImage = flag.String("outage-scraper-image", "", "scraper image override (k8s distribution defaults to matching contrib image for test counters)")
+var outageScraperImage = flag.String("outage-scraper-image", "", "scraper image override (default: the installed Collector's image)")
 var outageScraperSource = flag.String("outage-scraper-source", "nktp-large-target-metrics", "installed Collector to derive the scraper from")
 var outageScraperSourceNamespace = flag.String("outage-scraper-source-namespace", "nktp", "source scraper namespace")
 var outageScraperQueueBytes = flag.Int64("outage-scraper-queue-bytes", 0, "override scraper byte-sized queue (0 inherits source)")

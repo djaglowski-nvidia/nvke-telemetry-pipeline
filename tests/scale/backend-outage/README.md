@@ -57,9 +57,9 @@ The test runs three phases:
 3. **Recovery** (`-outage-recovery 2m`): keep scraping through backend
    restoration and for two minutes after the backend is ready. This exercises
    draining a backlog while new metrics arrive. Then pause input and verify
-   delivery of all payload requests. Verification waits up to
-   `-outage-verification-scrape-timeout 1m` for receipts to converge and both
-   queues to empty.
+   delivery. Verification waits up to
+   `-outage-verification-scrape-timeout 1m` for both Collectors to account for
+   every point they accepted and both queues to empty.
 
 Recovery input is enabled by default. Set `-outage-recovery-input=false` to pause
 before backend restoration and measure an isolated backlog drain; in that
@@ -69,11 +69,15 @@ applies to baseline delivery and final verification in every mode.
 
 Baseline and outage durations control active scraping windows and must each
 cover at least one scrape interval. The payload server counts requests without
-limiting them. At each measurement pause, the test records that count and waits
-for the Collector's complete scrape receipts and backend delivery to account for
-every request, including requests canceled before producing receipts. Actual
-scrape counts depend on scheduling and backend restoration time. Draining
-requests and restarting the backend add elapsed time beyond the configured windows.
+limiting them, and answers 503 while input is paused. Before checking delivery
+after a pause, the test waits for two failed scrapes: the first marks every
+series stale, and the scraper exports those markers like any other points.
+Delivery is complete when the scraper's and gateway's own telemetry account for
+every point their receivers accepted, both queues are empty, and the backend
+has accepted every point the gateway reports sent. Actual scrape counts depend
+on scheduling and backend restoration time. Draining requests, waiting for
+failed scrapes, and restarting the backend add elapsed time beyond the
+configured windows.
 
 Select a template with `-outage-scrape-template`; paths are relative to
 `tests/scale/backend-outage`, or absolute:
@@ -100,9 +104,8 @@ the gateway and `nktp-large-target-metrics` for the scraper, both in `nktp`.
 
 The scraper inherits processing, scrape limits, resources, GC, and exporter
 settings from the selected large-target metrics Collector, with the test's
-memory and queue overrides applied. For the chart's `k8s` image, it uses the
-same-version `contrib` image to expose test counters; override with
-`-outage-scraper-image` if needed.
+memory and queue overrides applied. It also uses that Collector's image;
+override with `-outage-scraper-image` if needed.
 
 ### Choose queue and memory sizes
 
@@ -200,10 +203,12 @@ avoided backpressure: the scraper also buffers and retries. When tuning, compare
   (`.recovery_seconds`).
 
 Stdout includes these results and their paths in `report.json`. Delivery checks
-count points per successful scrape, so partial loss and duplication within a
-scrape can cancel out. Compare the same actual scrape counts and point volumes.
+compare each Collector's own point counters, so loss and duplication anywhere in
+the run can cancel out. Counts include the `up` and `scrape_*` series and the
+stale markers written while input is paused. Compare the same actual scrape
+counts and point volumes.
 With continued input, `.result` includes all outage and recovery scrapes;
-`.recovery_scrapes` identifies scrapes first observed after recovery started.
+`.recovery_scrape_attempts` counts requests served after backend restoration.
 `.recovery_input_seconds` and `.recovery_drain_seconds` separate the loaded
 recovery window from the final drain. `.recovery_seconds` and recovery CPU/RPC
 measurements include both. Volume samples identify the final drain as
@@ -374,8 +379,8 @@ produced the following approximate ratios:
 | Mixed | 192 | 10 | 3.4–3.9× |
 
 ¹ Text bytes per sample; the ratio uses serialized OTLP bytes.
-Measurements include the test's two
-[verification attributes](scraper.yaml), `run_id` and `sequence`.
+These measurements were taken while the test still added two attributes,
+`run_id` and `sequence`, to every point.
 
 More attributes relative to payload bytes can increase this ratio. The Collector
 stores each attribute as a

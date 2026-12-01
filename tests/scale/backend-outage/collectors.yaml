@@ -31,32 +31,8 @@ spec:
         protocols:
           grpc:
             endpoint: 0.0.0.0:4317
-            # Serialize arrival-count updates on the gateway's connection.
-            max_concurrent_streams: 1
-    processors:
-      transform/verification:
-        metric_statements:
-          - context: datapoint
-            statements:
-              # Retries preserve original timestamps. Count each arrival using
-              # fresh timestamps so cumulative conversion also counts retries.
-              - set(time_unix_nano, UnixNano(Now()))
-      delta_to_cumulative/verification:
-        max_stale: 30m
-    connectors:
-      count/verification:
-        metrics:
-          outage_ignored_metrics:
-            conditions: ['false']
-        datapoints:
-          outage_received_points:
-            conditions: ['attributes["run_id"] != nil']
-            attributes: [{key: run_id}, {key: sequence}]
     exporters:
       nop: {}
-      prometheus:
-        endpoint: 0.0.0.0:8889
-        metric_expiration: 30m
     service:
       extensions: [health_check, pprof]
       telemetry:
@@ -72,9 +48,4 @@ spec:
       pipelines:
         metrics:
           receivers: [otlp]
-          processors: [transform/verification]
-          exporters: [nop, count/verification]
-        metrics/verification:
-          receivers: [count/verification]
-          processors: [delta_to_cumulative/verification]
-          exporters: [prometheus]
+          exporters: [nop]

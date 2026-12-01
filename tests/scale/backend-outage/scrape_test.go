@@ -19,12 +19,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/e2e-framework/klient/decoder"
 )
 
@@ -46,6 +48,40 @@ func (r *run) setScraping(active bool) {
 		require.NoError(r.t, err)
 		r.report["scrape_attempts"] = r.scrapeAttempts
 	}
+}
+
+// servedRequests counts the payload requests served so far.
+func (r *run) servedRequests() (int, error) {
+	count, err := r.cluster.exec(r.ctx, "outage-scrape-server", "http", "sh", "-c", "find /scrapes/requests -type f | wc -l")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(string(count)))
+}
+
+// waitForFailedScrapes waits for two refused payload requests. Each scrape
+// finishes before the next one starts, so by then the scraper has processed the
+// first failed scrape, which marks every series of the last payload stale.
+func (r *run) waitForFailedScrapes(timeout time.Duration) error {
+	count := func(ctx context.Context) (int, error) {
+		output, err := r.cluster.exec(ctx, "outage-scrape-server", "http", "sh", "-c", "find /scrapes/paused -mindepth 1 -maxdepth 1 | wc -l")
+		if err != nil {
+			return 0, err
+		}
+		return strconv.Atoi(strings.TrimSpace(string(output)))
+	}
+	start, err := count(r.ctx)
+	if err != nil {
+		return err
+	}
+	err = wait.PollUntilContextTimeout(r.ctx, time.Second, timeout, false, func(ctx context.Context) (bool, error) {
+		current, err := count(ctx)
+		return current >= start+2, err
+	})
+	if err != nil {
+		return fmt.Errorf("waiting for two failed scrapes after pausing input: %w", err)
+	}
+	return nil
 }
 
 // scrapePayload repeats the template samples for fake pods with unique
@@ -211,6 +247,7 @@ func (c cluster) installScrapeServer(ctx context.Context, path string) error {
 
 // TestScrapeRequests counts payload attempts across active windows and excludes
 // paused requests. Serving the payload never limits subsequent requests.
+// Each paused request leaves one record.
 func TestScrapeRequests(t *testing.T) {
 	root := t.TempDir()
 	scrapes, seed := filepath.Join(root, "scrapes"), filepath.Join(root, "seed")
@@ -229,7 +266,7 @@ func TestScrapeRequests(t *testing.T) {
 	init = strings.ReplaceAll(strings.ReplaceAll(init, "/scrapes", scrapes), "/seed/", seed+"/")
 	output, err := exec.CommandContext(t.Context(), "sh", "-ec", init).CombinedOutput()
 	require.NoError(t, err, "%s", output)
-	for _, requests := range []int{3, 2} {
+	for window, requests := range []int{3, 2} {
 		require.NoError(t, os.Rename(filepath.Join(scrapes, "metrics.paused"), filepath.Join(scrapes, "metrics")))
 		for range requests {
 			output, err := exec.CommandContext(t.Context(), "sh", filepath.Join(scrapes, "cgi-bin", "metrics")).CombinedOutput()
@@ -245,6 +282,9 @@ func TestScrapeRequests(t *testing.T) {
 		after, err := filepath.Glob(filepath.Join(scrapes, "requests", "*", "payload"))
 		require.NoError(t, err)
 		assert.Equal(t, before, after)
+		paused, err := filepath.Glob(filepath.Join(scrapes, "paused", "*"))
+		require.NoError(t, err)
+		assert.Len(t, paused, window+1)
 	}
 	requests, err := filepath.Glob(filepath.Join(scrapes, "requests", "*", "payload"))
 	require.NoError(t, err)

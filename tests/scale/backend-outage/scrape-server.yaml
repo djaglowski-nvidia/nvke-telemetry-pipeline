@@ -21,7 +21,7 @@ spec:
             - -ec
             - |
               cat /seed/[0-9]* | gzip -dc > /scrapes/metrics.paused
-              mkdir -p /scrapes/cgi-bin /scrapes/requests
+              mkdir -p /scrapes/cgi-bin /scrapes/requests /scrapes/paused
               cat > /scrapes/cgi-bin/metrics <<'EOF'
               #!/bin/sh
               request=$(mktemp -d /scrapes/requests/XXXXXX) || exit 1
@@ -31,7 +31,8 @@ spec:
                 printf 'Content-Type: text/plain; version=0.0.4\r\n\r\n'
                 cat "$request/payload"
               else
-                rmdir "$request"
+                # Each refused request is a failed scrape, which the test counts.
+                mv "$request" /scrapes/paused/
                 printf 'Status: 503 Service Unavailable\r\n\r\n'
               fi
               EOF
