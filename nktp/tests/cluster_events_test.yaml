@@ -56,7 +56,8 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            logs: {receivers: [k8s_events], processors: [memory_limiter, transform/event_service, redaction/basic_v1], exporters: [otlp_grpc]}
+            logs: {receivers: [k8s_events], processors: [memory_limiter, transform/event_service], exporters: [forward/exp/otlp_gateway]}
+            logs/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/logs/(exp/otlp_gateway)]}
       - equal:
           path: spec.config.processors["transform/event_service"]
           value:
@@ -73,12 +74,12 @@ tests:
             limit_percentage: 80
             spike_limit_percentage: 25
       - exists:
-          path: spec.config.processors["redaction/basic_v1"]
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"]
       - equal:
-          path: spec.config.exporters.otlp_grpc.endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
       - equal:
-          path: spec.config.exporters.otlp_grpc.tls.server_name_override
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].tls.server_name_override
           value: nktp-gateway-logs-collector
       - equal:
           path: spec.config.service.telemetry
@@ -190,19 +191,16 @@ tests:
 
   - it: changes forwarding fields without changing own telemetry or native expressions
     set:
-      cluster_events.otelcol.config.exporters.otlp_grpc.endpoint: ${env:DESTINATION}
-      cluster_events.otelcol.config.exporters.otlp_grpc.headers:
-        x-literal: "{{ preserved }} $$TOKEN"
-      cluster_events.otelcol.config.exporters.otlp_grpc.sending_queue.queue_size: 4194304
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.queue_size: 4194304
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.tls:
+        ca_file: ${env:GATEWAY_CA}
+        server_name_override: "{{ preserved }} $$TOKEN"
     asserts:
       - equal:
-          path: spec.config.exporters.otlp_grpc.endpoint
-          value: ${env:DESTINATION}
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].tls
+          value: {ca_file: "${env:GATEWAY_CA}", server_name_override: "{{ preserved }} $$TOKEN"}
       - equal:
-          path: spec.config.exporters.otlp_grpc.headers
-          value: {x-literal: "{{ preserved }} $$TOKEN"}
-      - equal:
-          path: spec.config.exporters.otlp_grpc.sending_queue
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].sending_queue
           value:
             block_on_overflow: true
             sizer: bytes
@@ -239,7 +237,7 @@ tests:
           path: spec.config.service.telemetry.traces.processors[0].batch.exporter.otlp.endpoint
           value: http://127.0.0.1:4319
       - equal:
-          path: spec.config.exporters.otlp_grpc.endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
 
   - it: replaces own log exporters independently
@@ -262,7 +260,7 @@ tests:
           path: spec.config.service.telemetry.traces.processors[0].batch.exporter.otlp.endpoint
           value: http://127.0.0.1:4319
       - equal:
-          path: spec.config.exporters.otlp_grpc.endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
 
   - it: replaces own trace exporters independently
@@ -285,7 +283,7 @@ tests:
           path: spec.config.service.telemetry.logs.processors[0].batch.exporter.otlp.endpoint
           value: http://127.0.0.1:4319
       - equal:
-          path: spec.config.exporters.otlp_grpc.endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
 
   - it: overrides watched namespaces and the native Lease configuration
@@ -310,4 +308,5 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            logs: {receivers: [k8s_events], processors: [memory_limiter, transform/event_service, redaction/basic_v1], exporters: [otlp_grpc]}
+            logs: {receivers: [k8s_events], processors: [memory_limiter, transform/event_service], exporters: [forward/exp/otlp_gateway]}
+            logs/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/logs/(exp/otlp_gateway)]}

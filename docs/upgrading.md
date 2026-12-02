@@ -46,6 +46,20 @@ overrides of those exporters to the
 upgrading. The Collectors' own metrics now name these exporters
 `otlp_grpc/(exp/otlp_watchdog)`.
 
+## Exporters to gateways use a blueprint
+
+**ACTION REQUIRED:** The node Collector, the large-target and nodeless metrics
+pools, and the cluster events Collector now declare
+`exporters.blueprint/otlp_gateway` instead of their `otlp_grpc` exporters to the
+gateways, which the node Collector named `otlp_grpc/logs`, `otlp_grpc/metrics`,
+and `otlp_grpc/traces`. The blueprint sends each signal to its gateway and runs
+`redaction/basic_v1` before export, so those pipelines no longer list it. Before
+upgrading, move overrides of those exporters to the
+[blueprint's parameters](../blueprints/exporters/otlp_gateway.yaml), and remove
+`redaction/basic_v1` from processor lists you replaced for those pipelines. The
+Collectors' own metrics now name these exporters
+`otlp_grpc/<signal>/(exp/otlp_gateway)`.
+
 ## From 0.2.x to 0.3.x
 
 ### OpenTelemetry CRDs

@@ -139,27 +139,9 @@ daemonset:
   otelcol:
     config:
       exporters:
-        otlp_grpc/logs:
+        blueprint/otlp_gateway:
           tls:
             insecure: true
-            ca_file: null
-            cert_file: null
-            key_file: null
-            reload_interval: null
-        otlp_grpc/metrics:
-          tls:
-            insecure: true
-            ca_file: null
-            cert_file: null
-            key_file: null
-            reload_interval: null
-        otlp_grpc/traces:
-          tls:
-            insecure: true
-            ca_file: null
-            cert_file: null
-            key_file: null
-            reload_interval: null
         # Operator and Target Allocator logs go directly to watchdog.
         blueprint/otlp_watchdog:
           tls:
@@ -181,13 +163,9 @@ large_target_metrics:
   otelcol:
     config:
       exporters:
-        otlp_grpc:
+        blueprint/otlp_gateway:
           tls:
             insecure: true
-            ca_file: null
-            cert_file: null
-            key_file: null
-            reload_interval: null
   sidecar:
     kubernetes:
       volumeMounts: []
@@ -205,13 +183,9 @@ cluster_events:
   otelcol:
     config:
       exporters:
-        otlp_grpc:
+        blueprint/otlp_gateway:
           tls:
             insecure: true
-            ca_file: null
-            cert_file: null
-            key_file: null
-            reload_interval: null
   sidecar:
     kubernetes:
       volumeMounts: []

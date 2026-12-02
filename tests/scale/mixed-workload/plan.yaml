@@ -783,7 +783,7 @@ stages:
                 # Metrics exports must match gateway acceptance.
                 and on() (
                   (
-                    sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics"}[10m]))
+                    sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                     + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[10m]))
                     + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[10m]))
                   ) > 0
@@ -791,13 +791,13 @@ stages:
                 and on() (
                   abs(
                     (
-                      sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics"}[10m]))
+                      sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                       + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[10m]))
                       + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[10m]))
                     )
                     - sum(rate(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[10m]))
                   ) <= 0.01 * (
-                    sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics"}[10m]))
+                    sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                     + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[10m]))
                     + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[10m]))
                   )
@@ -812,7 +812,7 @@ stages:
                   )
                   unless on(k8s_node_name) (
                     sum by (k8s_node_name) (
-                      rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics"}[5m])
+                      rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[5m])
                     ) > 0
                   )
                 )
@@ -927,19 +927,19 @@ stages:
                 # Log exports must match gateway acceptance.
                 and on() (
                   (
-                    sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs"}[10m]))
+                    sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                     + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[10m]))
                   ) > 0
                 )
                 and on() (
                   abs(
                     (
-                      sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs"}[10m]))
+                      sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                       + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[10m]))
                     )
                     - sum(rate(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[10m]))
                   ) <= 0.01 * (
-                    sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs"}[10m]))
+                    sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                     + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[10m]))
                   )
                 )
@@ -953,7 +953,7 @@ stages:
                   )
                   unless on(k8s_node_name) (
                     sum by (k8s_node_name) (
-                      rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs"}[5m])
+                      rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[5m])
                     ) > 0
                   )
                 )
@@ -1061,14 +1061,14 @@ stages:
                 vector(1)
                 # Trace exports must match gateway acceptance.
                 and on() (
-                  sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces"}[10m])) > 0
+                  sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m])) > 0
                 )
                 and on() (
                   abs(
-                    sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces"}[10m]))
+                    sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m]))
                     - sum(rate(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}[10m]))
                   ) <= 0.01 * (
-                    sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces"}[10m]))
+                    sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m]))
                   )
                 )
                 # Each worker must export traces even if totals balance.
@@ -1081,7 +1081,7 @@ stages:
                   )
                   unless on(k8s_node_name) (
                     sum by (k8s_node_name) (
-                      rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces"}[5m])
+                      rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[5m])
                     ) > 0
                   )
                 )

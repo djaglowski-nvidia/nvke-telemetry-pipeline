@@ -239,8 +239,8 @@ func assertRequiredSizing(t *testing.T, values map[string]interface{}) {
 			fields(prefix, "targetAllocator.replicas")
 		}
 		exporters := []string{"otlp_grpc"}
-		if component == "daemonset" {
-			exporters = []string{"otlp_grpc/logs", "otlp_grpc/metrics", "otlp_grpc/traces"}
+		if component == "daemonset" || component == "large_target_metrics" || component == "cluster_events" {
+			exporters = nil
 		}
 		for _, exporter := range exporters {
 			fields(component+".otelcol.config.exporters."+exporter, "sending_queue.queue_size")

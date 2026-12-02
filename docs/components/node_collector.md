@@ -123,8 +123,7 @@ matched to pods by `k8s.pod.uid`. Records without it, such as journal entries,
 pass through unchanged.
 
 Helm replaces lists instead of merging them, so the overlay repeats the whole
-logs pipeline `processors` list from `values.yaml`. Keep `redaction/basic_v1`
-last.
+logs pipeline `processors` list from `values.yaml`.
 
 ```yaml
 daemonset:
@@ -149,7 +148,7 @@ daemonset:
       service:
         pipelines:
           logs:
-            processors: [memory_limiter, resource/node, k8s_attributes, redaction/basic_v1]
+            processors: [memory_limiter, resource/node, k8s_attributes]
 ```
 
 This configuration needs `get`, `list` and `watch` on pods and namespaces. The

@@ -193,15 +193,8 @@ daemonset:
   otelcol:
     config:
       exporters:
-        otlp_grpc/logs:
-          sending_queue:
-            queue_size: 67108864
-        otlp_grpc/metrics:
-          sending_queue:
-            queue_size: 67108864
-        otlp_grpc/traces:
-          sending_queue:
-            queue_size: 67108864
+        blueprint/otlp_gateway:
+          queue_size: 67108864
         blueprint/otlp_watchdog:
           queue_size: 1048576
 large_target_metrics:
@@ -247,9 +240,8 @@ large_target_metrics:
   otelcol:
     config:
       exporters:
-        otlp_grpc:
-          sending_queue:
-            queue_size: 134217728
+        blueprint/otlp_gateway:
+          queue_size: 134217728
 cluster_events:
   kubernetes:
     replicas: 2
@@ -272,9 +264,8 @@ cluster_events:
   otelcol:
     config:
       exporters:
-        otlp_grpc:
-          sending_queue:
-            queue_size: 16777216
+        blueprint/otlp_gateway:
+          queue_size: 16777216
 kube-state-metrics:
   daemonset:
     kubernetes:

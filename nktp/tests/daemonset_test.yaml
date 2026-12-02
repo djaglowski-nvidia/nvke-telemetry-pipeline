@@ -60,13 +60,13 @@ tests:
       - notExists:
           path: spec.autoscaler
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
       - equal:
-          path: spec.config.exporters["otlp_grpc/metrics"].endpoint
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-metrics-collector-headless:4317
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].tls
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].tls
           value:
             <<: &clientTLS
               ca_file: /etc/nktp/internal-tls/client/ca.crt
@@ -75,12 +75,12 @@ tests:
               reload_interval: 1h
             server_name_override: nktp-gateway-logs-collector
       - equal:
-          path: spec.config.exporters["otlp_grpc/metrics"].tls
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].tls
           value:
             <<: *clientTLS
             server_name_override: nktp-gateway-metrics-collector
       - equal:
-          path: spec.config.exporters["otlp_grpc/traces"].tls
+          path: spec.config.exporters["otlp_grpc/traces/(exp/otlp_gateway)"].tls
           value:
             <<: *clientTLS
             server_name_override: nktp-gateway-traces-collector
@@ -313,7 +313,6 @@ tests:
   - it: sends allocator container logs to watchdog independently of application logs
     set:
       otel-lgtm.enabled: false
-      daemonset.otelcol.config.exporters.otlp_grpc/logs.endpoint: application-logs:4317
     asserts:
       - equal:
           path: spec.config.receivers["file_log/targetallocator"]
@@ -345,18 +344,17 @@ tests:
           path: spec.config.exporters["otlp_grpc/(exp/otlp_watchdog)"].tls
           value: *clientTLS
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
-          value: application-logs:4317
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
+          value: dns:///nktp-gateway-logs-collector-headless:4317
       - equal:
           path: spec.config.service.pipelines.logs
-          value: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node, redaction/basic_v1], exporters: [otlp_grpc/logs]}
+          value: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
 
   - it: sends operator manager logs to watchdog independently of application logs
     release:
       namespace: telemetry
     set:
       otel-lgtm.enabled: false
-      daemonset.otelcol.config.exporters.otlp_grpc/logs.endpoint: application-logs:4317
     asserts:
       - equal:
           path: metadata.namespace
@@ -395,8 +393,8 @@ tests:
           path: spec.config.exporters["otlp_grpc/(exp/otlp_watchdog)"].endpoint
           value: nktp-watchdog-collector:4317
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
-          value: application-logs:4317
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
+          value: dns:///nktp-gateway-logs-collector-headless:4317
 
   - it: carries node identity through native environment references
     asserts:
@@ -614,15 +612,15 @@ tests:
       - notExists:
           path: spec.config.ignored
 
-  - it: extends file parsing and changes one destination without altering metrics or own telemetry
+  - it: extends file parsing and passes gateway TLS through without altering destinations or own telemetry
     set:
       daemonset.otelcol.config.receivers.file_log.include: [/custom/pods/*/*/*.log]
       daemonset.otelcol.config.receivers.file_log.operators:
         - type: container
         - type: json_parser
-      daemonset.otelcol.config.exporters.otlp_grpc/logs.endpoint: ${env:LOGS_DESTINATION}
-      daemonset.otelcol.config.exporters.otlp_grpc/logs.headers:
-        x-literal: "{{ preserved }} $$TOKEN"
+      daemonset.otelcol.config.exporters.blueprint/otlp_gateway.tls:
+        ca_file: ${env:GATEWAY_CA}
+        server_name_override: "{{ preserved }} $$TOKEN"
     asserts:
       - equal:
           path: spec.config.receivers.file_log.include
@@ -631,13 +629,10 @@ tests:
           path: spec.config.receivers.file_log.operators
           value: [{type: container}, {type: json_parser}]
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
-          value: ${env:LOGS_DESTINATION}
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].tls
+          value: {ca_file: "${env:GATEWAY_CA}", server_name_override: "{{ preserved }} $$TOKEN"}
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].headers
-          value: {x-literal: "{{ preserved }} $$TOKEN"}
-      - equal:
-          path: spec.config.exporters["otlp_grpc/metrics"].endpoint
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-metrics-collector-headless:4317
       - equal:
           path: spec.config.service.telemetry.logs.processors[0].batch.exporter.otlp.endpoint
@@ -663,7 +658,7 @@ tests:
           path: spec.config.service.telemetry.traces.processors[0].batch.exporter.otlp.endpoint
           value: http://127.0.0.1:4319
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
 
   - it: replaces own log exporters independently
@@ -686,7 +681,7 @@ tests:
           path: spec.config.service.telemetry.traces.processors[0].batch.exporter.otlp.endpoint
           value: http://127.0.0.1:4319
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
 
   - it: replaces own trace exporters independently
@@ -709,7 +704,7 @@ tests:
           path: spec.config.service.telemetry.logs.processors[0].batch.exporter.otlp.endpoint
           value: http://127.0.0.1:4319
       - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
 
 
@@ -760,9 +755,7 @@ tests:
           memory_limiter: null
           resource/node: null
         exporters:
-          otlp_grpc/logs: null
-          otlp_grpc/metrics: null
-          otlp_grpc/traces: null
+          blueprint/otlp_gateway: null
           debug: {}
         service:
           extensions: null
@@ -843,17 +836,20 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            logs: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node, redaction/basic_v1], exporters: [otlp_grpc/logs]}
+            logs: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+            logs/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/logs/(exp/otlp_gateway)]}
             logs/targetallocator: {receivers: [file_log/targetallocator], processors: [memory_limiter, resource/node, transform/targetallocator, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
             logs/operator: {receivers: [file_log/operator], processors: [memory_limiter, resource/node, transform/operator, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
             logs/(exp/otlp_watchdog): {receivers: [forward/exp/otlp_watchdog], exporters: [otlp_grpc/(exp/otlp_watchdog)]}
-            metrics: {receivers: [prometheus, prometheus/kubelet, otlp], processors: [memory_limiter, resource/node, redaction/basic_v1], exporters: [otlp_grpc/metrics]}
-            traces: {receivers: [otlp], processors: [memory_limiter, resource/node, redaction/basic_v1], exporters: [otlp_grpc/traces]}
+            metrics: {receivers: [prometheus, prometheus/kubelet, otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+            metrics/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/metrics/(exp/otlp_gateway)]}
+            traces: {receivers: [otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+            traces/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/traces/(exp/otlp_gateway)]}
       - equal:
-          path: spec.config.exporters["otlp_grpc/traces"].endpoint
+          path: spec.config.exporters["otlp_grpc/traces/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-traces-collector-headless:4317
       - equal:
-          path: spec.config.exporters["otlp_grpc/traces"].sending_queue
+          path: spec.config.exporters["otlp_grpc/traces/(exp/otlp_gateway)"].sending_queue
           value:
             block_on_overflow: true
             sizer: bytes
@@ -865,31 +861,26 @@ tests:
               max_size: 2097152
               flush_timeout: 1s
       - equal:
-          path: spec.config.exporters["otlp_grpc/traces"].retry_on_failure.max_elapsed_time
+          path: spec.config.exporters["otlp_grpc/traces/(exp/otlp_gateway)"].retry_on_failure.max_elapsed_time
           value: 30m
 
-  - it: permits disabling one OTLP transport and changing the traces backend
+  - it: permits disabling one OTLP transport
     set:
       daemonset.otelcol.config.receivers.otlp.protocols.grpc: null
       daemonset.otelcol.config.receivers.otlp.protocols.http.endpoint: "0.0.0.0:14318"
-      daemonset.otelcol.config.exporters.otlp_grpc/traces.endpoint: traces.example:4317
-      daemonset.otelcol.config.exporters.otlp_grpc/traces.tls.server_name_override: ""
     asserts:
       - equal:
           path: spec.config.receivers.otlp.protocols
           value:
             http: {endpoint: "0.0.0.0:14318"}
       - equal:
-          path: spec.config.exporters["otlp_grpc/traces"].endpoint
-          value: traces.example:4317
+          path: spec.config.exporters["otlp_grpc/traces/(exp/otlp_gateway)"].endpoint
+          value: dns:///nktp-gateway-traces-collector-headless:4317
       - equal:
-          path: spec.config.exporters["otlp_grpc/traces"].tls.server_name_override
-          value: ""
-      - equal:
-          path: spec.config.exporters["otlp_grpc/logs"].endpoint
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-logs-collector-headless:4317
       - equal:
-          path: spec.config.exporters["otlp_grpc/metrics"].endpoint
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-metrics-collector-headless:4317
 
   - it: reads new host journal entries and retries downstream failures
@@ -970,8 +961,8 @@ tests:
           path: spec.config.service.pipelines.logs
           value:
             receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit]
-            processors: [memory_limiter, resource/node, redaction/basic_v1]
-            exporters: [otlp_grpc/logs]
+            processors: [memory_limiter, resource/node]
+            exporters: [forward/exp/otlp_gateway]
 
   - it: disables cert-manager for the Target Allocator mTLS certificates with certManager.targetAllocators.enabled
     set:

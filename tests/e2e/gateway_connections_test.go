@@ -245,8 +245,14 @@ service:
 `), &clientConfig))
 			for signal, receiver := range map[string]string{"logs": "file_log", "metrics": "prometheus", "traces": "otlp"} {
 				exporterName := "otlp_grpc/" + signal
-				exporter, found := clientCollector.Config.Exporters[exporterName]
-				require.True(t, found, "the chart must configure %s", exporterName)
+				var exporter collectorExporter
+				found := false
+				for _, candidate := range clientCollector.Config.Exporters {
+					if strings.Contains(candidate.Endpoint, "nktp-gateway-"+signal+"-collector") {
+						exporter, found = candidate, true
+					}
+				}
+				require.True(t, found, "the chart must configure an exporter to the %s gateway", signal)
 				require.NotEmpty(t, exporter.Endpoint, "%s must have a destination", exporterName)
 				require.NotNil(t, exporter.TLS, "%s must retain mTLS", exporterName)
 				clientTLS := *exporter.TLS

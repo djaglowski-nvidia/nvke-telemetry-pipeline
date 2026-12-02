@@ -137,8 +137,14 @@ func renderedCollector(ctx context.Context, t *testing.T) (string, object) {
 			}
 			rendered := command(t, "helm", "template", "redaction", "../../nktp", "--show-only", "templates/"+workload+".yaml")
 			require.NoError(t, yaml.Unmarshal(rendered, &other))
-			processors := other.Spec.Config.Processors
-			require.Equal(t, reference["redaction/basic_v1"], processors["redaction/basic_v1"])
+			found := 0
+			for id, processor := range other.Spec.Config.Processors {
+				if id == "redaction/basic_v1" || strings.HasPrefix(id, "redaction/basic_v1/") {
+					require.Equal(t, reference["redaction/basic_v1"], processor, id)
+					found++
+				}
+			}
+			require.NotZero(t, found, "%s has no redaction/basic_v1 processor", workload)
 		})
 	}
 	return collector.Spec.Image, collector.Spec.Config
