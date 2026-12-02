@@ -775,31 +775,31 @@ stages:
                 vector(1)
                 # Both scrape pools must carry traffic.
                 and on() (
-                  sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[5m])) > 0
+                  sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[5m])) > 0
                 )
                 and on() (
-                  sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[5m])) > 0
+                  sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[5m])) > 0
                 )
                 # Metrics exports must match gateway acceptance.
                 and on() (
                   (
                     sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
-                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[10m]))
-                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[10m]))
+                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
+                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                   ) > 0
                 )
                 and on() (
                   abs(
                     (
                       sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
-                      + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[10m]))
-                      + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[10m]))
+                      + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
+                      + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                     )
                     - sum(rate(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[10m]))
                   ) <= 0.01 * (
                     sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
-                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc"}[10m]))
-                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc"}[10m]))
+                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
+                    + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                   )
                 )
                 # Each worker must export metrics even if totals balance.
@@ -836,21 +836,21 @@ stages:
                 )
                 # Metrics export counters need a fresh, populated window without resets.
                 and on() (
-                  min(count_over_time(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"}[10m])) >= 9
+                  min(count_over_time(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m])) >= 9
                 )
                 and on() (
-                  max(time() - timestamp(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"})) < 90
+                  max(time() - timestamp(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"})) < 90
                 )
                 and on() (
-                  max(resets(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"}[10m])) == 0
+                  max(resets(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m])) == 0
                 )
                 unless on() (
-                  present_over_time(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"}[10m])
-                  unless otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"}
+                  present_over_time(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m])
+                  unless otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}
                 )
                 unless on() (
-                  otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"}
-                  unless present_over_time(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter=~"otlp_grpc(/metrics)?"}[1m] offset 9m)
+                  otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}
+                  unless present_over_time(otelcol_exporter_sent_metric_points_total{job=~"nktp-(daemonset|large-target-metrics|nodeless-metrics)",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[1m] offset 9m)
                 )
           - name: metrics_to_blackhole
             check:
@@ -923,24 +923,24 @@ stages:
               expr: |-
                 vector(1)
                 # The Event reader must export logs.
-                and on() (sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[5m])) > 0)
+                and on() (sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[5m])) > 0)
                 # Log exports must match gateway acceptance.
                 and on() (
                   (
                     sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
-                    + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[10m]))
+                    + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                   ) > 0
                 )
                 and on() (
                   abs(
                     (
                       sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
-                      + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[10m]))
+                      + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                     )
                     - sum(rate(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[10m]))
                   ) <= 0.01 * (
                     sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
-                    + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc"}[10m]))
+                    + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                   )
                 )
                 # Each worker must export logs even if totals balance.
@@ -975,21 +975,21 @@ stages:
                 )
                 # Logs export counters need a fresh, populated window without resets.
                 and on() (
-                  min(count_over_time(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"}[10m])) >= 9
+                  min(count_over_time(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m])) >= 9
                 )
                 and on() (
-                  max(time() - timestamp(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"})) < 90
+                  max(time() - timestamp(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"})) < 90
                 )
                 and on() (
-                  max(resets(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"}[10m])) == 0
+                  max(resets(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m])) == 0
                 )
                 unless on() (
-                  present_over_time(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"}[10m])
-                  unless otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"}
+                  present_over_time(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m])
+                  unless otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}
                 )
                 unless on() (
-                  otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"}
-                  unless present_over_time(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter=~"otlp_grpc(/logs)?"}[1m] offset 9m)
+                  otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}
+                  unless present_over_time(otelcol_exporter_sent_log_records_total{job=~"nktp-(daemonset|cluster-events)",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[1m] offset 9m)
                 )
           - name: logs_to_blackhole
             check:
@@ -1103,19 +1103,19 @@ stages:
                 )
                 # Traces export counters need a fresh, populated window without resets.
                 and on() (
-                  min(count_over_time(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"}[10m])) >= 9
+                  min(count_over_time(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m])) >= 9
                 )
                 and on() (
-                  max(time() - timestamp(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"})) < 90
+                  max(time() - timestamp(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"})) < 90
                 )
-                and on() (max(resets(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"}[10m])) == 0)
+                and on() (max(resets(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m])) == 0)
                 unless on() (
-                  present_over_time(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"}[10m])
-                  unless otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"}
+                  present_over_time(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m])
+                  unless otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}
                 )
                 unless on() (
-                  otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"}
-                  unless present_over_time(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter=~"otlp_grpc(/traces)?"}[1m] offset 9m)
+                  otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}
+                  unless present_over_time(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[1m] offset 9m)
                 )
           - name: traces_to_blackhole
             check:

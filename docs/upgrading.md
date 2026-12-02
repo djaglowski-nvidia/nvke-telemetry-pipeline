@@ -53,11 +53,26 @@ pools, and the cluster events Collector now declare
 `exporters.blueprint/otlp_gateway` instead of their `otlp_grpc` exporters to the
 gateways, which the node Collector named `otlp_grpc/logs`, `otlp_grpc/metrics`,
 and `otlp_grpc/traces`. The blueprint sends each signal to its gateway and runs
-`redaction/basic_v1` before export, so those pipelines no longer list it. Before
-upgrading, move overrides of those exporters to the
-[blueprint's parameters](../blueprints/exporters/otlp_gateway.yaml), and remove
-`redaction/basic_v1` from processor lists you replaced for those pipelines. The
-Collectors' own metrics now name these exporters
+its own `redaction/basic_v1`, with fixed rules, before export, so those
+pipelines no longer list it. Before upgrading:
+
+- Move overrides of those exporters' queue size, export concurrency, and TLS
+  settings to the [blueprint's parameters](../blueprints/exporters/otlp_gateway.yaml).
+  The `tls` parameter replaces the whole default mTLS block, so give it complete
+  settings, including the client certificate and key. See
+  [Collector connections](components/gateways.md#collector-connections).
+- Remove other overrides of those exporters. The blueprint fixes their other
+  settings, such as `retry_on_failure.max_elapsed_time: 30m` and
+  `sending_queue.block_on_overflow: true`. A leftover override defines an
+  exporter with no endpoint, which fails Collector validation.
+- In exporter lists you replaced for those pipelines, list
+  `blueprint/otlp_gateway` instead of the removed exporters. In processor lists
+  you replaced for them, remove `redaction/basic_v1`.
+- Overrides of a Collector's `redaction/basic_v1` no longer apply to those
+  pipelines. To keep custom rules, define a redaction processor with all of its
+  settings, and add it to their processor lists.
+
+The Collectors' own metrics now name these exporters
 `otlp_grpc/<signal>/(exp/otlp_gateway)`.
 
 ## From 0.2.x to 0.3.x

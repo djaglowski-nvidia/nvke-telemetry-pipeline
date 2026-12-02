@@ -370,8 +370,6 @@ to distribute exports across gateway replicas with mutual TLS.
 `tls.server_name_override` verifies the regular Service name
 `nktp-gateway-<signal>-collector`, keeping existing certificates valid during
 upgrades. Gateway certificates also include the headless Service names.
-When changing an exporter destination, set its TLS name override to the
-certificate name or `""` to verify the endpoint name.
 
 Each gateway defaults to an approximately 0.48 GiB persistent sending queue
 measured in serialized bytes. Watchdog has three persistent queues of
