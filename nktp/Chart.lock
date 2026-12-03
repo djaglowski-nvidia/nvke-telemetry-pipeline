@@ -1,7 +1,7 @@
 dependencies:
 - name: opentelemetry-kube-stack
   repository: https://open-telemetry.github.io/opentelemetry-helm-charts
-  version: 0.28.0
+  version: 0.28.1
 - name: prometheus-node-exporter
   repository: https://prometheus-community.github.io/helm-charts
   version: 4.56.1
@@ -14,5 +14,5 @@ dependencies:
 - name: nvcb
   repository: file://../nvcb/chart
   version: 0.1.0
-digest: sha256:0777adbbb6b77147e502e7f160f85fd87c144a1167f80d0438e771f40be6d259
-generated: "2026-11-25T18:26:06.812440068Z"
+digest: sha256:58406ec9a0edabd317d55a2f7048e8bb29ca53b7f85fb0e92c5424d06403f001
+generated: "2026-12-03T05:35:36.331896974Z"
