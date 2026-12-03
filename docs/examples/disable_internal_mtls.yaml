@@ -24,16 +24,10 @@ watchdog:
   otelcol:
     config:
       receivers:
-        # Keep the key because the default pipelines reference it. Without TLS,
-        # it serves plaintext gRPC on 4317 despite its name. Allocators keep 4320.
-        otlp/secure:
-          protocols:
-            grpc:
-              tls: null
+        blueprint/otlp_internal:
+          insecure: true
 
 # Receivers become plaintext; sidecars continue sending to watchdog on 4317.
-# Null removes inherited certificate settings. Setting insecure alone would
-# leave file references behind; insecure_skip_verify would still use TLS.
 gateway_logs:
   kubernetes:
     volumes: []
@@ -43,10 +37,8 @@ gateway_logs:
   otelcol:
     config:
       receivers:
-        otlp:
-          protocols:
-            grpc:
-              tls: null
+        blueprint/otlp_internal:
+          insecure: true
   sidecar:
     kubernetes:
       volumeMounts: []
@@ -66,10 +58,8 @@ gateway_metrics:
   otelcol:
     config:
       receivers:
-        otlp:
-          protocols:
-            grpc:
-              tls: null
+        blueprint/otlp_internal:
+          insecure: true
   sidecar:
     kubernetes:
       volumeMounts: []
@@ -89,10 +79,8 @@ gateway_traces:
   otelcol:
     config:
       receivers:
-        otlp:
-          protocols:
-            grpc:
-              tls: null
+        blueprint/otlp_internal:
+          insecure: true
   sidecar:
     kubernetes:
       volumeMounts: []

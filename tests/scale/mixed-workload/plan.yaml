@@ -795,7 +795,7 @@ stages:
                       + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                       + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-nodeless-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                     )
-                    - sum(rate(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[10m]))
+                    - sum(rate(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}[10m]))
                   ) <= 0.01 * (
                     sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-daemonset",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
                     + sum(rate(otelcol_exporter_sent_metric_points_total{job="nktp-large-target-metrics",exporter="otlp_grpc/metrics/(exp/otlp_gateway)"}[10m]))
@@ -818,21 +818,21 @@ stages:
                 )
                 # Metrics acceptance counters need a fresh, populated window without resets.
                 and on() (
-                  min(count_over_time(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[10m])) >= 9
+                  min(count_over_time(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}[10m])) >= 9
                 )
                 and on() (
-                  max(time() - timestamp(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"})) < 90
+                  max(time() - timestamp(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"})) < 90
                 )
                 and on() (
-                  max(resets(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[10m])) == 0
+                  max(resets(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}[10m])) == 0
                 )
                 unless on() (
-                  present_over_time(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[10m])
-                  unless otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}
+                  present_over_time(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}[10m])
+                  unless otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}
                 )
                 unless on() (
-                  otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}
-                  unless present_over_time(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp"}[1m] offset 9m)
+                  otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}
+                  unless present_over_time(otelcol_receiver_accepted_metric_points_total{job="nktp-gateway-metrics",receiver="otlp/(rcv/otlp_internal)"}[1m] offset 9m)
                 )
                 # Metrics export counters need a fresh, populated window without resets.
                 and on() (
@@ -937,7 +937,7 @@ stages:
                       sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                       + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                     )
-                    - sum(rate(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[10m]))
+                    - sum(rate(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}[10m]))
                   ) <= 0.01 * (
                     sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-daemonset",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
                     + sum(rate(otelcol_exporter_sent_log_records_total{job="nktp-cluster-events",exporter="otlp_grpc/logs/(exp/otlp_gateway)"}[10m]))
@@ -959,19 +959,19 @@ stages:
                 )
                 # Logs acceptance counters need a fresh, populated window without resets.
                 and on() (
-                  min(count_over_time(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[10m])) >= 9
+                  min(count_over_time(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}[10m])) >= 9
                 )
                 and on() (
-                  max(time() - timestamp(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"})) < 90
+                  max(time() - timestamp(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"})) < 90
                 )
-                and on() (max(resets(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[10m])) == 0)
+                and on() (max(resets(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}[10m])) == 0)
                 unless on() (
-                  present_over_time(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[10m])
-                  unless otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}
+                  present_over_time(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}[10m])
+                  unless otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}
                 )
                 unless on() (
-                  otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}
-                  unless present_over_time(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp"}[1m] offset 9m)
+                  otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}
+                  unless present_over_time(otelcol_receiver_accepted_log_records_total{job="nktp-gateway-logs",receiver="otlp/(rcv/otlp_internal)"}[1m] offset 9m)
                 )
                 # Logs export counters need a fresh, populated window without resets.
                 and on() (
@@ -1066,7 +1066,7 @@ stages:
                 and on() (
                   abs(
                     sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m]))
-                    - sum(rate(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}[10m]))
+                    - sum(rate(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}[10m]))
                   ) <= 0.01 * (
                     sum(rate(otelcol_exporter_sent_spans_total{job="nktp-daemonset",exporter="otlp_grpc/traces/(exp/otlp_gateway)"}[10m]))
                   )
@@ -1087,19 +1087,19 @@ stages:
                 )
                 # Traces acceptance counters need a fresh, populated window without resets.
                 and on() (
-                  min(count_over_time(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}[10m])) >= 9
+                  min(count_over_time(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}[10m])) >= 9
                 )
                 and on() (
-                  max(time() - timestamp(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"})) < 90
+                  max(time() - timestamp(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"})) < 90
                 )
-                and on() (max(resets(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}[10m])) == 0)
+                and on() (max(resets(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}[10m])) == 0)
                 unless on() (
-                  present_over_time(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}[10m])
-                  unless otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}
+                  present_over_time(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}[10m])
+                  unless otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}
                 )
                 unless on() (
-                  otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}
-                  unless present_over_time(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp"}[1m] offset 9m)
+                  otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}
+                  unless present_over_time(otelcol_receiver_accepted_spans_total{job="nktp-gateway-traces",receiver="otlp/(rcv/otlp_internal)"}[1m] offset 9m)
                 )
                 # Traces export counters need a fresh, populated window without resets.
                 and on() (

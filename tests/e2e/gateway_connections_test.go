@@ -538,6 +538,29 @@ func (r *otlpReceiver) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// UnmarshalJSON decodes the OTLP receiver under any ID of its type, such as the
+// ID a blueprint gives it, and rejects a configuration with more than one.
+func (r *collectorReceivers) UnmarshalJSON(data []byte) error {
+	var receivers map[string]json.RawMessage
+	if err := json.Unmarshal(data, &receivers); err != nil {
+		return err
+	}
+	*r = collectorReceivers{FileLog: receivers["file_log"], Prometheus: receivers["prometheus"]}
+	for id, receiver := range receivers {
+		if id != "otlp" && !strings.HasPrefix(id, "otlp/") {
+			continue
+		}
+		if r.OTLP != nil {
+			return fmt.Errorf("receivers: more than one OTLP receiver")
+		}
+		r.OTLP = &otlpReceiver{}
+		if err := json.Unmarshal(receiver, r.OTLP); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func TestConnectionConfigDecoding(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -569,6 +592,13 @@ func TestConnectionConfigDecoding(t *testing.T) {
 			require.ErrorContains(t, json.Unmarshal([]byte(tc.data), tc.target), `unknown field "future_option"`)
 		})
 	}
+	t.Run("blueprint_receiver", func(t *testing.T) {
+		var receivers collectorReceivers
+		require.NoError(t, json.Unmarshal([]byte(`{"otlp/(rcv/otlp_internal)":{"protocols":{"grpc":{"endpoint":"0.0.0.0:4317"}}}}`), &receivers))
+		require.NotNil(t, receivers.OTLP)
+		assert.Equal(t, "0.0.0.0:4317", receivers.OTLP.Protocols["grpc"].Endpoint)
+		require.ErrorContains(t, json.Unmarshal([]byte(`{"otlp":{},"otlp/secure":{}}`), &collectorReceivers{}), "more than one OTLP receiver")
+	})
 }
 
 type collectorService struct {

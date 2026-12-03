@@ -11,9 +11,10 @@ by default, and sends its own metrics, logs and traces through its
 | Metrics | `gateway_metrics` | `dns:///nktp-gateway-metrics-collector-headless:4317` |
 | Traces | `gateway_traces` | `dns:///nktp-gateway-traces-collector-headless:4317` |
 
-Gateways accept OTLP/gRPC on port 4317 by default. An HTTP receiver requires
-explicit configuration, including TLS, under
-`<gateway>.otelcol.config.receivers.otlp.protocols.http`.
+Gateways accept OTLP/gRPC on port 4317 through the `otlp_internal` blueprint,
+declared as `receivers.blueprint/otlp_internal`. To accept OTLP/HTTP, add your
+own OTLP receiver with an `http` protocol, including TLS, to the gateway's
+pipeline.
 
 ## Collector connections
 
@@ -31,9 +32,8 @@ All three gateways also send GOAWAY at a connection age of one minute, with
 to finish before forced closure. See
 [gRPC connection management](https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md).
 
-Tune `max_connection_age` under
-`<gateway>.otelcol.config.receivers.otlp.protocols.grpc.keepalive.server_parameters`
-based on gateway headroom and acceptable delay after scale-up. Lower it for
+Tune the blueprint's `max_connection_age` based on gateway headroom and
+acceptable delay after scale-up. Lower it for
 faster relief. Raise it to reduce TCP setup and TLS handshakes.
 DNS refresh and connection turnover determine when clients discover new replicas.
 Increase `max_connection_age_grace` if in-flight exports need longer to finish.

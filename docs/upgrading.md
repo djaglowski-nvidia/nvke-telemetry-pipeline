@@ -97,6 +97,27 @@ it. Before upgrading:
 The Collectors' own metrics now name these exporters
 `otlp_grpc/<signal>/(exp/otlp_gateway)`.
 
+## Receivers from NKTP Collectors use a blueprint
+
+**ACTION REQUIRED:** The gateways and watchdog now receive OTLP from other NKTP
+Collectors through `receivers.blueprint/otlp_internal` instead of their mTLS
+receivers, which the gateways named `otlp` and watchdog named `otlp/secure`. The
+receiver settings are unchanged. Before upgrading:
+
+- Move overrides of those receivers' listen address, connection age, and grace
+  period to the [blueprint's parameters](../blueprints/receivers/otlp_internal.yaml),
+  then remove them. To disable mTLS, set `insecure: true` instead of `tls: null`.
+  The default pipelines no longer list the removed receivers, so their settings
+  no longer apply.
+- In receiver lists you replaced for those pipelines, list
+  `blueprint/otlp_internal` instead of the removed receivers.
+- To accept OTLP/HTTP on a gateway, add your own OTLP receiver with an `http`
+  protocol to its pipeline.
+
+The Collectors' own metrics now name these receivers `otlp/(rcv/otlp_internal)`,
+and the gateways' Services name their OTLP port `port-4317` instead of
+`otlp-grpc`.
+
 ## From 0.2.x to 0.3.x
 
 ### OpenTelemetry CRDs

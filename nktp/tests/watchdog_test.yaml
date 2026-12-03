@@ -234,7 +234,7 @@ tests:
             - name: queue
               mountPath: /var/lib/otelcol/queue
       - equal:
-          path: spec.config.receivers["otlp/secure"].protocols
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols
           value: &watchdogProtocols
             grpc:
               endpoint: 0.0.0.0:4317
@@ -264,9 +264,12 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            metrics: {receivers: [otlp/insecure, otlp/secure, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            logs: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            traces: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            metrics: {receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            metrics/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            traces/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
       - matchRegex:
           path: spec.initContainers[0].args[0]
           pattern: '"receivers":\{"otlp":\{"protocols":\{"http":\{"endpoint":"127\.0\.0\.1:4319","keepalive":\{"idle_timeout":"5m"\}\}\}\}\}'
@@ -324,7 +327,7 @@ tests:
                   target_label: pod
       - equal:
           path: spec.config.service.pipelines.metrics.receivers
-          value: [otlp/insecure, otlp/secure, prometheus]
+          value: [otlp/insecure, forward/rcv/otlp_internal, prometheus]
       - equal:
           path: spec.targetAllocator.prometheusCR.enabled
           value: false
@@ -357,12 +360,12 @@ tests:
             - job_name: custom
               static_configs: [{targets: ["custom:9090"]}]
       - equal:
-          path: spec.config.receivers["otlp/secure"].protocols.grpc.endpoint
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols.grpc.endpoint
           value: 0.0.0.0:4317
       - equal:
           path: spec.config.service.pipelines.metrics
           value:
-            receivers: [otlp/insecure, otlp/secure, prometheus]
+            receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
 
@@ -519,7 +522,7 @@ tests:
                       protocol: http/protobuf
                       endpoint: http://127.0.0.1:4319
       - equal:
-          path: spec.config.receivers["otlp/secure"].protocols
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols
           value: *watchdogProtocols
       - equal:
           path: spec.config.exporters.otlp_grpc.endpoint
@@ -536,9 +539,12 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            metrics: {receivers: [otlp/insecure, otlp/secure, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            logs: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            traces: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            metrics: {receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            metrics/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            traces/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
       - equal:
           path: spec.config.service.telemetry.metrics.readers
           value:
@@ -607,9 +613,12 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            metrics: {receivers: [otlp/insecure, otlp/secure, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            logs: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            traces: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            metrics: {receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            metrics/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            traces/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
 
   - it: redirects its own logs to gRPC without changing other telemetry
     template: templates/watchdog.yaml
@@ -656,9 +665,12 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            metrics: {receivers: [otlp/insecure, otlp/secure, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            logs: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            traces: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            metrics: {receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            metrics/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            traces/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
 
   - it: redirects its own traces to gRPC without changing other telemetry
     template: templates/watchdog.yaml
@@ -704,9 +716,12 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            metrics: {receivers: [otlp/insecure, otlp/secure, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            logs: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
-            traces: {receivers: [otlp/secure], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            metrics: {receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            logs/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            metrics/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
+            traces/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
 
   - it: changes forwarding settings independently of its own telemetry
     template: templates/watchdog.yaml
@@ -749,13 +764,13 @@ tests:
   - it: preserves native environment references and literal expressions
     template: templates/watchdog.yaml
     set:
-      watchdog.otelcol.config.receivers.otlp/secure.protocols.grpc.endpoint: ${env:WATCHDOG_LISTEN_ADDR}
+      watchdog.otelcol.config.receivers.blueprint/otlp_internal.endpoint: ${env:WATCHDOG_LISTEN_ADDR}
       watchdog.otelcol.config.exporters.otlp_grpc.endpoint: ${env:WATCHDOG_OTLP_ENDPOINT}
       watchdog.otelcol.config.exporters.otlp_grpc.headers:
         x-literal: "{{ preserved }} $$TOKEN"
     asserts:
       - equal:
-          path: spec.config.receivers["otlp/secure"].protocols.grpc.endpoint
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols.grpc.endpoint
           value: ${env:WATCHDOG_LISTEN_ADDR}
       - equal:
           path: spec.config.exporters.otlp_grpc.endpoint
@@ -774,7 +789,7 @@ tests:
       - equal:
           path: spec.config.service.pipelines.metrics
           value:
-            receivers: [otlp/insecure, otlp/secure, prometheus]
+            receivers: [otlp/insecure, forward/rcv/otlp_internal, prometheus]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [debug]
       - equal:
@@ -802,7 +817,7 @@ tests:
             http:
               endpoint: 0.0.0.0:4320
       - equal:
-          path: spec.config.receivers["otlp/secure"].protocols
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols
           value: *watchdogProtocols
       - notExists:
           path: spec.config.receivers["otlp/self"]
@@ -906,7 +921,7 @@ tests:
             fsync: false
       - equal:
           path: spec.config.service.extensions
-          value: [health_check, file_storage/queue]
+          value: [file_storage/queue, health_check]
       - equal:
           path: spec.config.exporters.otlp_grpc.sending_queue.storage
           value: file_storage/queue

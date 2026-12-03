@@ -100,7 +100,7 @@ tests:
       - equal:
           path: spec.config.service.pipelines.logs
           value:
-            receivers: [otlp]
+            receivers: [forward/rcv/otlp_internal]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
         template: templates/gateway-logs.yaml

@@ -1661,6 +1661,8 @@ matches the snapshot with default values:
         targetCPUUtilization: 60
         targetMemoryUtilization: 100
       config:
+        connectors:
+          forward/rcv/otlp_internal: {}
         exporters:
           otlp_grpc:
             endpoint: lgtm:4317
@@ -1707,7 +1709,7 @@ matches the snapshot with default values:
                 statements:
                   - set(attributes["k8s.cluster.name"], "${env:K8S_CLUSTER_NAME:-unknown}") where attributes["k8s.cluster.name"] == nil
         receivers:
-          otlp:
+          otlp/(rcv/otlp_internal):
             protocols:
               grpc:
                 endpoint: 0.0.0.0:4317
@@ -1722,8 +1724,8 @@ matches the snapshot with default values:
                   reload_interval: 1h
         service:
           extensions:
-            - health_check
             - file_storage/queue
+            - health_check
           pipelines:
             logs:
               exporters:
@@ -1733,7 +1735,12 @@ matches the snapshot with default values:
                 - redaction/basic_v1
                 - transform/cluster
               receivers:
-                - otlp
+                - forward/rcv/otlp_internal
+            logs/(rcv/otlp_internal):
+              exporters:
+                - forward/rcv/otlp_internal
+              receivers:
+                - otlp/(rcv/otlp_internal)
           telemetry:
             logs:
               processors:
@@ -1913,6 +1920,8 @@ matches the snapshot with default values:
         targetCPUUtilization: 60
         targetMemoryUtilization: 100
       config:
+        connectors:
+          forward/rcv/otlp_internal: {}
         exporters:
           otlp_grpc:
             endpoint: lgtm:4317
@@ -1959,7 +1968,7 @@ matches the snapshot with default values:
                 statements:
                   - set(attributes["k8s.cluster.name"], "${env:K8S_CLUSTER_NAME:-unknown}") where attributes["k8s.cluster.name"] == nil
         receivers:
-          otlp:
+          otlp/(rcv/otlp_internal):
             protocols:
               grpc:
                 endpoint: 0.0.0.0:4317
@@ -1974,8 +1983,8 @@ matches the snapshot with default values:
                   reload_interval: 1h
         service:
           extensions:
-            - health_check
             - file_storage/queue
+            - health_check
           pipelines:
             metrics:
               exporters:
@@ -1985,7 +1994,12 @@ matches the snapshot with default values:
                 - redaction/basic_v1
                 - transform/cluster
               receivers:
-                - otlp
+                - forward/rcv/otlp_internal
+            metrics/(rcv/otlp_internal):
+              exporters:
+                - forward/rcv/otlp_internal
+              receivers:
+                - otlp/(rcv/otlp_internal)
           telemetry:
             logs:
               processors:
@@ -2165,6 +2179,8 @@ matches the snapshot with default values:
         targetCPUUtilization: 60
         targetMemoryUtilization: 100
       config:
+        connectors:
+          forward/rcv/otlp_internal: {}
         exporters:
           otlp_grpc:
             endpoint: lgtm:4317
@@ -2211,7 +2227,7 @@ matches the snapshot with default values:
                 statements:
                   - set(attributes["k8s.cluster.name"], "${env:K8S_CLUSTER_NAME:-unknown}") where attributes["k8s.cluster.name"] == nil
         receivers:
-          otlp:
+          otlp/(rcv/otlp_internal):
             protocols:
               grpc:
                 endpoint: 0.0.0.0:4317
@@ -2226,8 +2242,8 @@ matches the snapshot with default values:
                   reload_interval: 1h
         service:
           extensions:
-            - health_check
             - file_storage/queue
+            - health_check
           pipelines:
             traces:
               exporters:
@@ -2237,7 +2253,12 @@ matches the snapshot with default values:
                 - redaction/basic_v1
                 - transform/cluster
               receivers:
-                - otlp
+                - forward/rcv/otlp_internal
+            traces/(rcv/otlp_internal):
+              exporters:
+                - forward/rcv/otlp_internal
+              receivers:
+                - otlp/(rcv/otlp_internal)
           telemetry:
             logs:
               processors:
@@ -15238,6 +15259,8 @@ matches the snapshot with default values:
         targetCPUUtilization: 75
         targetMemoryUtilization: 75
       config:
+        connectors:
+          forward/rcv/otlp_internal: {}
         exporters:
           otlp_grpc:
             endpoint: lgtm:4317
@@ -15292,11 +15315,7 @@ matches the snapshot with default values:
                 statements:
                   - set(attributes["k8s.cluster.name"], "${env:K8S_CLUSTER_NAME:-unknown}") where attributes["k8s.cluster.name"] == nil
         receivers:
-          otlp/insecure:
-            protocols:
-              grpc:
-                endpoint: 0.0.0.0:4320
-          otlp/secure:
+          otlp/(rcv/otlp_internal):
             protocols:
               grpc:
                 endpoint: 0.0.0.0:4317
@@ -15309,6 +15328,10 @@ matches the snapshot with default values:
                   client_ca_file: /etc/nktp/internal-tls/server/ca.crt
                   key_file: /etc/nktp/internal-tls/server/tls.key
                   reload_interval: 1h
+          otlp/insecure:
+            protocols:
+              grpc:
+                endpoint: 0.0.0.0:4320
           prometheus:
             config:
               scrape_configs:
@@ -15338,8 +15361,8 @@ matches the snapshot with default values:
                     insecure_skip_verify: true
         service:
           extensions:
-            - health_check
             - file_storage/queue
+            - health_check
           pipelines:
             logs:
               exporters:
@@ -15349,7 +15372,12 @@ matches the snapshot with default values:
                 - redaction/basic_v1
                 - transform/cluster
               receivers:
-                - otlp/secure
+                - forward/rcv/otlp_internal
+            logs/(rcv/otlp_internal):
+              exporters:
+                - forward/rcv/otlp_internal
+              receivers:
+                - otlp/(rcv/otlp_internal)
             metrics:
               exporters:
                 - otlp_grpc
@@ -15359,8 +15387,13 @@ matches the snapshot with default values:
                 - transform/cluster
               receivers:
                 - otlp/insecure
-                - otlp/secure
+                - forward/rcv/otlp_internal
                 - prometheus
+            metrics/(rcv/otlp_internal):
+              exporters:
+                - forward/rcv/otlp_internal
+              receivers:
+                - otlp/(rcv/otlp_internal)
             traces:
               exporters:
                 - otlp_grpc
@@ -15369,7 +15402,12 @@ matches the snapshot with default values:
                 - redaction/basic_v1
                 - transform/cluster
               receivers:
-                - otlp/secure
+                - forward/rcv/otlp_internal
+            traces/(rcv/otlp_internal):
+              exporters:
+                - forward/rcv/otlp_internal
+              receivers:
+                - otlp/(rcv/otlp_internal)
           telemetry:
             logs:
               processors:

@@ -1,0 +1,45 @@
+blueprints:
+  receivers:
+    otlp_internal:
+      version: 0.1.0
+      description: |
+        Receives OTLP over gRPC from other NKTP Collectors, with mTLS using the
+        server certificate mounted at /etc/nktp/internal-tls/server. Sends GOAWAY
+        at a maximum connection age so clients reconnect and reach new replicas.
+        Use it in a pipeline of each signal it receives.
+        Parameters:
+          signals (optional): the signals it receives, any of logs, metrics, and traces. Defaults to all three.
+          endpoint (optional): the gRPC listen address. Defaults to 0.0.0.0:4317.
+          max_connection_age (optional): the connection age, with +/-10% jitter, at which to send GOAWAY. Defaults to 1m.
+          max_connection_age_grace (optional): how long in-flight exports have to finish after GOAWAY. Defaults to 30s.
+          insecure (optional): true to accept plaintext gRPC without client certificates. Defaults to false.
+      template: |
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: {{ .values.endpoint | default "0.0.0.0:4317" | toJson }}
+                {{- if not .values.insecure }}
+                tls:
+                  cert_file: /etc/nktp/internal-tls/server/tls.crt
+                  key_file: /etc/nktp/internal-tls/server/tls.key
+                  client_ca_file: /etc/nktp/internal-tls/server/ca.crt
+                  reload_interval: 1h
+                {{- end }}
+                keepalive:
+                  server_parameters:
+                    # GOAWAY at the maximum age (+/-10% jitter) lets clients reconnect through the Service.
+                    # The default of one minute lets new replicas receive traffic sooner after scale-up.
+                    # Lower the age if headroom requires faster relief after scale-up;
+                    # raise it to reduce TCP setup and TLS handshakes.
+                    # Reconnects can select the same replica; allow for gradual redistribution.
+                    # gRPC connection management: https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md
+                    max_connection_age: {{ .values.max_connection_age | default "1m" | toJson }}
+                    max_connection_age_grace: {{ .values.max_connection_age_grace | default "30s" | toJson }} # Increase if in-flight exports need longer before forced closure.
+        pipelines:
+          {{- $forward := .forward }}
+          {{- range (.values.signals | default (list "metrics" "logs" "traces")) }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $forward }}]
+          {{- end }}

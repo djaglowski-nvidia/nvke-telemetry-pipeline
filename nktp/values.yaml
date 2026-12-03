@@ -382,6 +382,49 @@ blueprints:
           metrics:
             receivers: [prometheus]
             exporters: [{{ .forward }}]
+    otlp_internal:
+      version: 0.1.0
+      description: |
+        Receives OTLP over gRPC from other NKTP Collectors, with mTLS using the
+        server certificate mounted at /etc/nktp/internal-tls/server. Sends GOAWAY
+        at a maximum connection age so clients reconnect and reach new replicas.
+        Use it in a pipeline of each signal it receives.
+        Parameters:
+          signals (optional): the signals it receives, any of logs, metrics, and traces. Defaults to all three.
+          endpoint (optional): the gRPC listen address. Defaults to 0.0.0.0:4317.
+          max_connection_age (optional): the connection age, with +/-10% jitter, at which to send GOAWAY. Defaults to 1m.
+          max_connection_age_grace (optional): how long in-flight exports have to finish after GOAWAY. Defaults to 30s.
+          insecure (optional): true to accept plaintext gRPC without client certificates. Defaults to false.
+      template: |
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: {{ .values.endpoint | default "0.0.0.0:4317" | toJson }}
+                {{- if not .values.insecure }}
+                tls:
+                  cert_file: /etc/nktp/internal-tls/server/tls.crt
+                  key_file: /etc/nktp/internal-tls/server/tls.key
+                  client_ca_file: /etc/nktp/internal-tls/server/ca.crt
+                  reload_interval: 1h
+                {{- end }}
+                keepalive:
+                  server_parameters:
+                    # GOAWAY at the maximum age (+/-10% jitter) lets clients reconnect through the Service.
+                    # The default of one minute lets new replicas receive traffic sooner after scale-up.
+                    # Lower the age if headroom requires faster relief after scale-up;
+                    # raise it to reduce TCP setup and TLS handshakes.
+                    # Reconnects can select the same replica; allow for gradual redistribution.
+                    # gRPC connection management: https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md
+                    max_connection_age: {{ .values.max_connection_age | default "1m" | toJson }}
+                    max_connection_age_grace: {{ .values.max_connection_age_grace | default "30s" | toJson }} # Increase if in-flight exports need longer before forced closure.
+        pipelines:
+          {{- $forward := .forward }}
+          {{- range (.values.signals | default (list "metrics" "logs" "traces")) }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $forward }}]
+          {{- end }}
 # END DEFAULT BLUEPRINTS
 
 # OTel workloads. Each workload uses the same structure:
@@ -546,25 +589,8 @@ watchdog:
           protocols:
             grpc:
               endpoint: 0.0.0.0:4320
-        otlp/secure:
-          protocols:
-            grpc:
-              endpoint: 0.0.0.0:4317
-              tls:
-                cert_file: /etc/nktp/internal-tls/server/tls.crt
-                key_file: /etc/nktp/internal-tls/server/tls.key
-                client_ca_file: /etc/nktp/internal-tls/server/ca.crt
-                reload_interval: 1h
-              keepalive:
-                server_parameters:
-                  # GOAWAY at 5m (+/-10% jitter) lets clients reconnect through the Service.
-                  # Five minutes limits routine churn while periodically redistributing telemetry.
-                  # Lower the age if watchdog headroom requires faster relief after scale-up;
-                  # raise it to reduce TCP setup and TLS handshakes when TLS is enabled.
-                  # Reconnects can select the same replica; allow for gradual redistribution.
-                  # gRPC connection management: https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md
-                  max_connection_age: 5m
-                  max_connection_age_grace: 30s # Increase if in-flight exports need longer before forced closure.
+        blueprint/otlp_internal:
+          max_connection_age: 5m # Five minutes limits routine churn while periodically redistributing telemetry.
         prometheus:
           config:
             scrape_configs:
@@ -670,15 +696,15 @@ watchdog:
                       endpoint: http://127.0.0.1:4319
         pipelines:
           metrics:
-            receivers: [otlp/insecure, otlp/secure, prometheus]
+            receivers: [otlp/insecure, blueprint/otlp_internal, prometheus]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
           logs:
-            receivers: [otlp/secure]
+            receivers: [blueprint/otlp_internal]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
           traces:
-            receivers: [otlp/secure]
+            receivers: [blueprint/otlp_internal]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
@@ -944,25 +970,8 @@ gateway_logs:
         health_check:
           endpoint: 0.0.0.0:13133
       receivers:
-        otlp:
-          protocols:
-            grpc:
-              endpoint: 0.0.0.0:4317
-              tls:
-                cert_file: /etc/nktp/internal-tls/server/tls.crt
-                key_file: /etc/nktp/internal-tls/server/tls.key
-                client_ca_file: /etc/nktp/internal-tls/server/ca.crt
-                reload_interval: 1h
-              keepalive:
-                server_parameters:
-                  # GOAWAY at 1m (+/-10% jitter) lets clients reconnect through the Service.
-                  # One minute lets new replicas receive traffic sooner after scale-up.
-                  # Lower the age if gateway headroom requires faster relief after scale-up;
-                  # raise it to reduce TCP setup and TLS handshakes.
-                  # Reconnects can select the same gateway; allow for gradual redistribution.
-                  # gRPC connection management: https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md
-                  max_connection_age: 1m
-                  max_connection_age_grace: 30s # Increase if in-flight exports need longer before forced closure.
+        blueprint/otlp_internal:
+          signals: [logs]
       processors:
         redaction/basic_v1:
           allow_all_keys: true
@@ -1035,7 +1044,7 @@ gateway_logs:
                       endpoint: http://127.0.0.1:4319
         pipelines:
           logs:
-            receivers: [otlp]
+            receivers: [blueprint/otlp_internal]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
@@ -1266,25 +1275,8 @@ gateway_metrics:
         health_check:
           endpoint: 0.0.0.0:13133
       receivers:
-        otlp:
-          protocols:
-            grpc:
-              endpoint: 0.0.0.0:4317
-              tls:
-                cert_file: /etc/nktp/internal-tls/server/tls.crt
-                key_file: /etc/nktp/internal-tls/server/tls.key
-                client_ca_file: /etc/nktp/internal-tls/server/ca.crt
-                reload_interval: 1h
-              keepalive:
-                server_parameters:
-                  # GOAWAY at 1m (+/-10% jitter) lets clients reconnect through the Service.
-                  # One minute lets new replicas receive traffic sooner after scale-up.
-                  # Lower the age if gateway headroom requires faster relief after scale-up;
-                  # raise it to reduce TCP setup and TLS handshakes.
-                  # Reconnects can select the same gateway; allow for gradual redistribution.
-                  # gRPC connection management: https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md
-                  max_connection_age: 1m
-                  max_connection_age_grace: 30s # Increase if in-flight exports need longer before forced closure.
+        blueprint/otlp_internal:
+          signals: [metrics]
       processors:
         redaction/basic_v1:
           allow_all_keys: true
@@ -1357,7 +1349,7 @@ gateway_metrics:
                       endpoint: http://127.0.0.1:4319
         pipelines:
           metrics:
-            receivers: [otlp]
+            receivers: [blueprint/otlp_internal]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
@@ -1588,25 +1580,8 @@ gateway_traces:
         health_check:
           endpoint: 0.0.0.0:13133
       receivers:
-        otlp:
-          protocols:
-            grpc:
-              endpoint: 0.0.0.0:4317
-              tls:
-                cert_file: /etc/nktp/internal-tls/server/tls.crt
-                key_file: /etc/nktp/internal-tls/server/tls.key
-                client_ca_file: /etc/nktp/internal-tls/server/ca.crt
-                reload_interval: 1h
-              keepalive:
-                server_parameters:
-                  # GOAWAY at 1m (+/-10% jitter) lets clients reconnect through the Service.
-                  # One minute lets new replicas receive traffic sooner after scale-up.
-                  # Lower the age if gateway headroom requires faster relief after scale-up;
-                  # raise it to reduce TCP setup and TLS handshakes.
-                  # Reconnects can select the same gateway; allow for gradual redistribution.
-                  # gRPC connection management: https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md
-                  max_connection_age: 1m
-                  max_connection_age_grace: 30s # Increase if in-flight exports need longer before forced closure.
+        blueprint/otlp_internal:
+          signals: [traces]
       processors:
         redaction/basic_v1:
           allow_all_keys: true
@@ -1679,7 +1654,7 @@ gateway_traces:
                       endpoint: http://127.0.0.1:4319
         pipelines:
           traces:
-            receivers: [otlp]
+            receivers: [blueprint/otlp_internal]
             processors: [memory_limiter, redaction/basic_v1, transform/cluster]
             exporters: [otlp_grpc]
   # Native sidecar for this workload's own telemetry. It buffers through outages,

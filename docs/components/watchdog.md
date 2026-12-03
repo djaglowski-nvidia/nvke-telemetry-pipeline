@@ -21,17 +21,16 @@ The allocator has independent resource and security settings under
 
 Configure the Collector through `watchdog.otelcol.config`.
 
-The receiver configuration keys are `otlp/secure` for mTLS gRPC on port 4317
-and `otlp/insecure` for plaintext gRPC on port 4320. The secure receiver accepts
-metrics, logs, and traces; the insecure receiver accepts allocator metrics.
+Watchdog receives metrics, logs, and traces over mTLS gRPC on port 4317 through
+the `otlp_internal` blueprint, declared as `receivers.blueprint/otlp_internal`,
+and allocator metrics over plaintext gRPC on port 4320 through `otlp/insecure`.
 Default pipelines reference these keys.
 
 Like the signal gateways, watchdog's secure gRPC receiver sends GOAWAY after
 five minutes (+/-10% jitter), with 30 seconds for in-flight exports to finish.
 This lets clients reach newly added replicas while limiting connection churn.
-Tune `keepalive.server_parameters` under
-`watchdog.otelcol.config.receivers.otlp/secure.protocols.grpc` for the required
-scale-up relief and connection churn. Reconnects can select the same replica.
+Tune the blueprint's `max_connection_age` and `max_connection_age_grace` for the
+required scale-up relief and connection churn. Reconnects can select the same replica.
 See [gRPC connection management](https://github.com/grpc/proposal/blob/master/A9-server-side-conn-mgt.md).
 
 The watchdog and its sidecar set `k8s.cluster.name` from `global.clusterName`

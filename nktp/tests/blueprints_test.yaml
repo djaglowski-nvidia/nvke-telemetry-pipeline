@@ -243,6 +243,24 @@ tests:
       - failedTemplate:
           errorPattern: 'otlp_gateway: queue_size is required'
 
+  - it: accepts plaintext gRPC and other connection ages through otlp_internal's parameters
+    template: templates/gateway-logs.yaml
+    set:
+      gateway_logs.otelcol.config.receivers.blueprint/otlp_internal:
+        insecure: true
+        max_connection_age: 2m
+        max_connection_age_grace: 1m
+    asserts:
+      - equal:
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols
+          value:
+            grpc:
+              endpoint: 0.0.0.0:4317
+              keepalive:
+                server_parameters:
+                  max_connection_age: 2m
+                  max_connection_age_grace: 1m
+
   - it: uses a configuration's own definition over the blueprints value
     template: templates/gateway-logs.yaml
     set:

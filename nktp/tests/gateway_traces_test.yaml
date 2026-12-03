@@ -56,7 +56,7 @@ tests:
       - equal:
           path: spec.config.receivers
           value:
-            otlp:
+            otlp/(rcv/otlp_internal):
               protocols:
                 grpc:
                   endpoint: 0.0.0.0:4317
@@ -72,7 +72,8 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            traces: {receivers: [otlp], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces: {receivers: [forward/rcv/otlp_internal], processors: [memory_limiter, redaction/basic_v1, transform/cluster], exporters: [otlp_grpc]}
+            traces/(rcv/otlp_internal): {receivers: [otlp/(rcv/otlp_internal)], exporters: [forward/rcv/otlp_internal]}
       - equal:
           path: spec.config.processors.memory_limiter
           value:
@@ -306,10 +307,10 @@ tests:
 
   - it: changes the gRPC listener while preserving mTLS and connection rotation
     set:
-      gateway_traces.otelcol.config.receivers.otlp.protocols.grpc.endpoint: ${env:GRPC_LISTEN_ADDR}
+      gateway_traces.otelcol.config.receivers.blueprint/otlp_internal.endpoint: ${env:GRPC_LISTEN_ADDR}
     asserts:
       - equal:
-          path: spec.config.receivers.otlp.protocols
+          path: spec.config.receivers["otlp/(rcv/otlp_internal)"].protocols
           value:
             grpc:
               endpoint: ${env:GRPC_LISTEN_ADDR}
@@ -347,7 +348,7 @@ tests:
             fsync: false
       - equal:
           path: spec.config.service.extensions
-          value: [health_check, file_storage/queue]
+          value: [file_storage/queue, health_check]
       - equal:
           path: spec.config.exporters.otlp_grpc.sending_queue.storage
           value: file_storage/queue

@@ -141,6 +141,19 @@ func onlyExporter(group *otelv1.AnyConfig) (map[string]any, error) {
 	return nil, fmt.Errorf("source requires exactly one exporter")
 }
 
+// onlyReceiver returns the settings of a source's single receiver of a type,
+// whatever its ID.
+func onlyReceiver(group *otelv1.AnyConfig, receiverType string) (map[string]any, error) {
+	if len(group.Object) == 1 {
+		for name := range group.Object {
+			if name == receiverType || strings.HasPrefix(name, receiverType+"/") {
+				return component(group, name)
+			}
+		}
+	}
+	return nil, fmt.Errorf("source requires exactly one %s receiver", receiverType)
+}
+
 func sendingQueue(collector *otelv1.OpenTelemetryCollector) (map[string]any, error) {
 	exporter, err := onlyExporter(&collector.Spec.Config.Exporters)
 	if err != nil {
@@ -459,7 +472,7 @@ func isolateTransport(config *otelv1.Config, receiverName, endpoint string) erro
 	if exporter["auth"] != nil || exporter["headers"] != nil {
 		return fmt.Errorf("authenticated exporter cannot be copied into an isolated test")
 	}
-	receiver, err := component(&config.Receivers, receiverName)
+	receiver, err := onlyReceiver(&config.Receivers, receiverName)
 	if err != nil {
 		return err
 	}
@@ -702,6 +715,18 @@ func TestGatewayDerivation(t *testing.T) {
 		})
 	}
 	assert.Equal(t, original, source, "derivation must not mutate the installed Collector")
+	// A blueprint receiver has a scoped ID and its own pipeline before a connector.
+	blueprint := source.DeepCopy()
+	config := &blueprint.Spec.Config
+	config.Receivers.Object = map[string]any{"otlp/(rcv/otlp_internal)": config.Receivers.Object["otlp"]}
+	config.Connectors = &otelv1.AnyConfig{Object: map[string]any{"forward/rcv/otlp_internal": map[string]any{}}}
+	config.Service.Pipelines["metrics"].Receivers = []string{"forward/rcv/otlp_internal"}
+	config.Service.Pipelines["metrics/(rcv/otlp_internal)"] = &otelv1.Pipeline{Receivers: []string{"otlp/(rcv/otlp_internal)"}, Exporters: []string{"forward/rcv/otlp_internal"}}
+	actual, err := deriveGateway(blueprint, collectorOptions{})
+	require.NoError(t, err)
+	grpc := actual.Spec.Config.Receivers.Object["otlp/(rcv/otlp_internal)"].(map[string]any)["protocols"].(map[string]any)["grpc"].(map[string]any)
+	assert.Equal(t, "0.0.0.0:4317", grpc["endpoint"])
+	assert.NotContains(t, grpc, "tls")
 }
 
 func TestScraperDerivation(t *testing.T) {
