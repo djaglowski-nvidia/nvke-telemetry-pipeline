@@ -47,8 +47,12 @@ receiver, with the same scrape jobs. Before upgrading:
   remove them. The default pipelines no longer list `prometheus/kubelet`, so its
   settings no longer apply. See
   [Configure kubelet metrics](guides/configure_kubelet_metrics.md).
-- In receiver lists you replaced for the node Collector's `metrics` pipeline,
-  list `blueprint/kubelet_metrics` instead of `prometheus/kubelet`.
+- In every receiver list that names `prometheus/kubelet`, such as one you
+  replaced for the node Collector's `metrics` pipeline, list
+  `blueprint/kubelet_metrics` instead.
+- To keep settings the blueprint has no parameter for, such as a per-job scrape
+  interval, keep your complete `prometheus/kubelet` receiver instead. List it in
+  place of `blueprint/kubelet_metrics` in the `metrics` pipeline's receivers.
 
 The Collector's own metrics now name this receiver
 `prometheus/(rcv/kubelet_metrics)`.

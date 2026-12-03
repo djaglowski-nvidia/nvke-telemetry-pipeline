@@ -44,7 +44,7 @@ blueprints:
         {{- end }}
         {{- end }}
         {{- range $job, $named := $values.metric_relabel_configs }}
-        {{- if $named }}
+        {{- if ne (printf "%T" $named) "<nil>" }}
         {{- $merged := index $rules $job | default dict }}
         {{- range $name, $rule := $named }}
         {{- if $rule }}
