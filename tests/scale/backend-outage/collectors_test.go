@@ -130,8 +130,19 @@ func component(group *otelv1.AnyConfig, name string) (map[string]any, error) {
 	return nil, fmt.Errorf("component %s absent or not an object", name)
 }
 
+// onlyExporter returns the settings of a source's single exporter, whatever its
+// ID.
+func onlyExporter(group *otelv1.AnyConfig) (map[string]any, error) {
+	if len(group.Object) == 1 {
+		for name := range group.Object {
+			return component(group, name)
+		}
+	}
+	return nil, fmt.Errorf("source requires exactly one exporter")
+}
+
 func sendingQueue(collector *otelv1.OpenTelemetryCollector) (map[string]any, error) {
-	exporter, err := component(&collector.Spec.Config.Exporters, "otlp_grpc")
+	exporter, err := onlyExporter(&collector.Spec.Config.Exporters)
 	if err != nil {
 		return nil, err
 	}
@@ -441,7 +452,7 @@ func configureQueue(collector *otelv1.OpenTelemetryCollector, options collectorO
 // isolateTransport redirects OTLP export within the test namespace and
 // removes inbound TLS, rejecting source authentication settings.
 func isolateTransport(config *otelv1.Config, receiverName, endpoint string) error {
-	exporter, err := component(&config.Exporters, "otlp_grpc")
+	exporter, err := onlyExporter(&config.Exporters)
 	if err != nil {
 		return err
 	}
@@ -539,8 +550,8 @@ func configureBatch(config *otelv1.Config, disableBatch bool) error {
 		config.Processors = &otelv1.AnyConfig{Object: map[string]any{}}
 	}
 	pipeline := config.Service.Pipelines["metrics"]
-	if pipeline == nil || len(config.Service.Pipelines) != 1 {
-		return fmt.Errorf("source requires only the metrics pipeline")
+	if pipeline == nil {
+		return fmt.Errorf("source requires a metrics pipeline")
 	}
 	var processors []string
 	for _, name := range pipeline.Processors {
@@ -729,6 +740,16 @@ func TestScraperDerivation(t *testing.T) {
 	actual, err := deriveScraper(installed, instrumentation, scraperOptions{Interval: 2 * time.Second})
 	require.NoError(t, err)
 	assert.Equal(t, installed.Spec.Image, actual.Spec.Image, "the scraper runs the installed Collector's image")
+	// A blueprint exporter has a scoped ID and its own pipeline after a connector.
+	blueprint := source.DeepCopy()
+	config := &blueprint.Spec.Config
+	config.Exporters.Object = map[string]any{"otlp_grpc/metrics/(exp/otlp_gateway)": config.Exporters.Object["otlp_grpc"]}
+	config.Connectors = &otelv1.AnyConfig{Object: map[string]any{"forward/exp/otlp_gateway": map[string]any{}}}
+	config.Service.Pipelines["metrics"].Exporters = []string{"forward/exp/otlp_gateway"}
+	config.Service.Pipelines["metrics/(exp/otlp_gateway)"] = &otelv1.Pipeline{Receivers: []string{"forward/exp/otlp_gateway"}, Exporters: []string{"otlp_grpc/metrics/(exp/otlp_gateway)"}}
+	actual, err = deriveScraper(blueprint, instrumentation, scraperOptions{Interval: 2 * time.Second})
+	require.NoError(t, err)
+	assert.Equal(t, "outage-gateway-collector:4317", actual.Spec.Config.Exporters.Object["otlp_grpc/metrics/(exp/otlp_gateway)"].(map[string]any)["endpoint"])
 }
 
 func TestBackendDerivation(t *testing.T) {

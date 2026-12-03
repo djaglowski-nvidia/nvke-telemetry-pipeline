@@ -134,6 +134,7 @@ tests:
       - equal:
           path: spec.config.connectors
           value:
+            forward/exp/otlp_gateway: {}
             forward/exp/otlp_watchdog: {}
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_watchdog)"]
@@ -165,6 +166,81 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'otlp_watchdog: queue_size is required'
+
+  # The literal is a complete exporter, so this fails if the blueprint or the
+  # nodeless declaration of it changes.
+  - it: expands otlp_gateway into the nodeless pool's only exporter, to the metrics gateway
+    template: templates/nodeless-metrics.yaml
+    asserts:
+      - equal:
+          path: spec.config.exporters
+          value:
+            otlp_grpc/metrics/(exp/otlp_gateway):
+              endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
+              balancer_name: round_robin
+              tls:
+                server_name_override: nktp-gateway-metrics-collector
+                ca_file: /etc/nktp/internal-tls/client/ca.crt
+                cert_file: /etc/nktp/internal-tls/client/tls.crt
+                key_file: /etc/nktp/internal-tls/client/tls.key
+                reload_interval: 1h
+              retry_on_failure:
+                max_elapsed_time: 30m
+              sending_queue:
+                block_on_overflow: true
+                sizer: bytes
+                queue_size: 33554432
+                num_consumers: 4
+                batch:
+                  sizer: bytes
+                  min_size: 1048576
+                  max_size: 2097152
+                  flush_timeout: 1s
+      - notExists:
+          path: spec.config.service.pipelines["logs/(exp/otlp_gateway)"]
+      - notExists:
+          path: spec.config.service.pipelines["traces/(exp/otlp_gateway)"]
+
+  - it: replaces otlp_gateway's default mTLS settings with its tls parameter
+    template: templates/cluster-events.yaml
+    set:
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.tls:
+        insecure: true
+    asserts:
+      - equal:
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].tls
+          value: {insecure: true}
+
+  - it: merges otlp_gateway's named redaction patterns with its defaults, in name order
+    template: templates/cluster-events.yaml
+    set:
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.blocked_key_patterns:
+        credential_keys: '(?i)^secret'
+        session_ids: '(?i)^session[._-]?id'
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.blocked_values:
+        api_headers: '(?i)x-api-secret:\s*\S+'
+        bearer_tokens: null
+    asserts:
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_key_patterns
+          value: ['(?i)^secret', '(?i)^session[._-]?id']
+      - lengthEqual:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_values
+          count: 2
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_values[0]
+          value: '(?i)x-api-secret:\s*\S+'
+      - matchRegex:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_values[1]
+          pattern: passwd
+
+  - it: requires otlp_gateway's queue_size
+    template: templates/cluster-events.yaml
+    set:
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.queue_size: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'otlp_gateway: queue_size is required'
 
   - it: uses a configuration's own definition over the blueprints value
     template: templates/gateway-logs.yaml

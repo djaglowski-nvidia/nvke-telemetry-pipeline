@@ -39,13 +39,16 @@ DNS refresh and connection turnover determine when clients discover new replicas
 Increase `max_connection_age_grace` if in-flight exports need longer to finish.
 Explicitly configured HTTP receivers do not use these gRPC age settings.
 
-Exporter overrides use `daemonset.otelcol.config.exporters.otlp_grpc/logs`,
-`otlp_grpc/metrics` and `otlp_grpc/traces`, and
-`large_target_metrics.otelcol.config.exporters.otlp_grpc`,
-`nodeless_metrics.otelcol.config.exporters.otlp_grpc` and
-`cluster_events.otelcol.config.exporters.otlp_grpc`.
-When changing a destination, set `tls.server_name_override` to its certificate
-name or `""` to verify the endpoint name.
+Collectors send to the gateways through the `otlp_gateway` blueprint, declared
+as `exporters.blueprint/otlp_gateway` in `daemonset`, `large_target_metrics`,
+`nodeless_metrics`, and `cluster_events`. Override its parameters there to change
+each exporter's queue size, export concurrency, or TLS settings, or the patterns
+it redacts. A `tls` value
+replaces the whole default mTLS block for every signal the declaration sends, so
+include each setting the exporters need, such as `ca_file`, `cert_file`,
+`key_file`, and `reload_interval`. Leave out `server_name_override`, which would
+name one gateway for every signal. Without it, each exporter verifies its
+gateway's headless Service name, which gateway certificates must include.
 
 Use `<gateway>.otelcol.config` for Collector configuration and
 `<gateway>.kubernetes` for Kubernetes workload configuration. Autoscaling

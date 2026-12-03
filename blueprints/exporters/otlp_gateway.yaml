@@ -1,0 +1,87 @@
+blueprints:
+  exporters:
+    otlp_gateway:
+      version: 0.1.0
+      description: |
+        Redacts credentials, then sends each signal to its NKTP gateway over OTLP
+        gRPC, with mTLS using the client certificate mounted at
+        /etc/nktp/internal-tls/client.
+        Use it in a pipeline of each signal it sends.
+        Parameters:
+          queue_size (required): bytes per signal in the in-memory sending queue.
+          signals (optional): the signals it sends, any of logs, metrics, and traces. Defaults to all three.
+          num_consumers (optional): concurrent exports per signal. Defaults to 32.
+          tls (optional): replaces the default mTLS settings, such as {insecure: true}.
+          blocked_key_patterns (optional): patterns for attribute keys whose values are redacted. Defaults to credential_keys.
+          blocked_values (optional): patterns for values to redact. Defaults to bearer_tokens and credential_assignments.
+        Both pattern parameters map a name to a pattern, and merge with the defaults by
+        name, because Helm merges maps but replaces lists. A new name adds a pattern,
+        a default's name replaces that default, and null removes it. Names only
+        identify patterns and do not appear in the rendered configuration. Patterns
+        apply in name order.
+      template: |
+        {{- $values := .values }}
+        {{- $patterns := dict
+              "blocked_key_patterns" (dict
+                "credential_keys" `(?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$`)
+              "blocked_values" (dict
+                "bearer_tokens" `(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*`
+                "credential_assignments" `(?i)"?\b(?:[A-Za-z0-9]+[._-])*(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie|[A-Za-z0-9]*(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))"?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?[^\s,;"]+)`) }}
+        {{- range $parameter, $defaults := $patterns }}
+        {{- range $name, $pattern := index $values $parameter }}
+        {{- if $pattern }}
+        {{- $_ := set $defaults $name $pattern }}
+        {{- else }}
+        {{- $_ := unset $defaults $name }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        processors:
+          redaction/basic_v1:
+            allow_all_keys: true
+            redact_all_types: true
+            summary: silent
+            blocked_key_patterns:
+              {{- range $patterns.blocked_key_patterns }}
+              - {{ toJson . }}
+              {{- end }}
+            blocked_values:
+              {{- range $patterns.blocked_values }}
+              - {{ toJson . }}
+              {{- end }}
+        exporters:
+          {{- range ($values.signals | default (list "metrics" "logs" "traces")) }}
+          otlp_grpc/{{ . }}:
+            endpoint: dns:///nktp-gateway-{{ . }}-collector-headless:4317
+            balancer_name: round_robin
+            {{- with $values.tls }}
+            tls: {{ toJson . }}
+            {{- else }}
+            tls:
+              server_name_override: nktp-gateway-{{ . }}-collector
+              ca_file: /etc/nktp/internal-tls/client/ca.crt
+              cert_file: /etc/nktp/internal-tls/client/tls.crt
+              key_file: /etc/nktp/internal-tls/client/tls.key
+              reload_interval: 1h
+            {{- end }}
+            retry_on_failure:
+              max_elapsed_time: 30m
+            sending_queue:
+              block_on_overflow: true
+              sizer: bytes # Counts serialized bytes. Go heap use can be several times larger.
+              queue_size: {{ required "otlp_gateway: queue_size is required" $values.queue_size | toJson }}
+              num_consumers: {{ $values.num_consumers | default 32 | toJson }} # Export concurrency. Idle worker slots hold no batch payload.
+              batch:
+                sizer: bytes # Batch sizes use serialized bytes, matching queue accounting.
+                min_size: 1048576 # Batch at 1MiB to amortize export overhead.
+                max_size: 2097152 # Split above 2MiB serialized. Decoded heap can be larger.
+                flush_timeout: 1s # Flush partial batches to limit low-volume buffering time.
+          {{- end }}
+        pipelines:
+          {{- $forward := .forward }}
+          {{- range ($values.signals | default (list "metrics" "logs" "traces")) }}
+          {{ . }}:
+            receivers: [{{ $forward }}]
+            processors: [redaction/basic_v1]
+            exporters: [otlp_grpc/{{ . }}]
+          {{- end }}

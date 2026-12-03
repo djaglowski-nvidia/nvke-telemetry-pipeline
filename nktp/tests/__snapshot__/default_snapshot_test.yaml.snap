@@ -560,8 +560,10 @@ matches the snapshot with default values:
       namespace: NAMESPACE
     spec:
       config:
+        connectors:
+          forward/exp/otlp_gateway: {}
         exporters:
-          otlp_grpc:
+          otlp_grpc/logs/(exp/otlp_gateway):
             balancer_name: round_robin
             endpoint: dns:///nktp-gateway-logs-collector-headless:4317
             retry_on_failure:
@@ -594,7 +596,7 @@ matches the snapshot with default values:
             check_interval: 500ms
             limit_percentage: 80
             spike_limit_percentage: 25
-          redaction/basic_v1:
+          redaction/basic_v1/(exp/otlp_gateway):
             allow_all_keys: true
             blocked_key_patterns:
               - (?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$
@@ -622,13 +624,19 @@ matches the snapshot with default values:
           pipelines:
             logs:
               exporters:
-                - otlp_grpc
+                - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
                 - transform/event_service
-                - redaction/basic_v1
               receivers:
                 - k8s_events
+            logs/(exp/otlp_gateway):
+              exporters:
+                - otlp_grpc/logs/(exp/otlp_gateway)
+              processors:
+                - redaction/basic_v1/(exp/otlp_gateway)
+              receivers:
+                - forward/exp/otlp_gateway
           telemetry:
             logs:
               processors:
@@ -869,6 +877,7 @@ matches the snapshot with default values:
     spec:
       config:
         connectors:
+          forward/exp/otlp_gateway: {}
           forward/exp/otlp_watchdog: {}
         exporters:
           otlp_grpc/(exp/otlp_watchdog):
@@ -890,7 +899,7 @@ matches the snapshot with default values:
               cert_file: /etc/nktp/internal-tls/client/tls.crt
               key_file: /etc/nktp/internal-tls/client/tls.key
               reload_interval: 1h
-          otlp_grpc/logs:
+          otlp_grpc/logs/(exp/otlp_gateway):
             balancer_name: round_robin
             endpoint: dns:///nktp-gateway-logs-collector-headless:4317
             retry_on_failure:
@@ -911,7 +920,7 @@ matches the snapshot with default values:
               key_file: /etc/nktp/internal-tls/client/tls.key
               reload_interval: 1h
               server_name_override: nktp-gateway-logs-collector
-          otlp_grpc/metrics:
+          otlp_grpc/metrics/(exp/otlp_gateway):
             balancer_name: round_robin
             endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
             retry_on_failure:
@@ -932,7 +941,7 @@ matches the snapshot with default values:
               key_file: /etc/nktp/internal-tls/client/tls.key
               reload_interval: 1h
               server_name_override: nktp-gateway-metrics-collector
-          otlp_grpc/traces:
+          otlp_grpc/traces/(exp/otlp_gateway):
             balancer_name: round_robin
             endpoint: dns:///nktp-gateway-traces-collector-headless:4317
             retry_on_failure:
@@ -967,6 +976,15 @@ matches the snapshot with default values:
             limit_percentage: 80
             spike_limit_percentage: 25
           redaction/basic_v1:
+            allow_all_keys: true
+            blocked_key_patterns:
+              - (?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$
+            blocked_values:
+              - (?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*
+              - (?i)"?\b(?:[A-Za-z0-9]+[._-])*(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie|[A-Za-z0-9]*(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))"?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?[^\s,;"]+)
+            redact_all_types: true
+            summary: silent
+          redaction/basic_v1/(exp/otlp_gateway):
             allow_all_keys: true
             blocked_key_patterns:
               - (?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$
@@ -1246,11 +1264,10 @@ matches the snapshot with default values:
           pipelines:
             logs:
               exporters:
-                - otlp_grpc/logs
+                - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
                 - resource/node
-                - redaction/basic_v1
               receivers:
                 - file_log
                 - journald
@@ -1258,6 +1275,13 @@ matches the snapshot with default values:
                 - file_log/host-auth
                 - file_log/host-audit
                 - file_log/kube-api-audit
+            logs/(exp/otlp_gateway):
+              exporters:
+                - otlp_grpc/logs/(exp/otlp_gateway)
+              processors:
+                - redaction/basic_v1/(exp/otlp_gateway)
+              receivers:
+                - forward/exp/otlp_gateway
             logs/(exp/otlp_watchdog):
               exporters:
                 - otlp_grpc/(exp/otlp_watchdog)
@@ -1285,24 +1309,36 @@ matches the snapshot with default values:
                 - file_log/targetallocator
             metrics:
               exporters:
-                - otlp_grpc/metrics
+                - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
                 - resource/node
-                - redaction/basic_v1
               receivers:
                 - prometheus
                 - prometheus/kubelet
                 - otlp
+            metrics/(exp/otlp_gateway):
+              exporters:
+                - otlp_grpc/metrics/(exp/otlp_gateway)
+              processors:
+                - redaction/basic_v1/(exp/otlp_gateway)
+              receivers:
+                - forward/exp/otlp_gateway
             traces:
               exporters:
-                - otlp_grpc/traces
+                - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
                 - resource/node
-                - redaction/basic_v1
               receivers:
                 - otlp
+            traces/(exp/otlp_gateway):
+              exporters:
+                - otlp_grpc/traces/(exp/otlp_gateway)
+              processors:
+                - redaction/basic_v1/(exp/otlp_gateway)
+              receivers:
+                - forward/exp/otlp_gateway
           telemetry:
             logs:
               processors:
@@ -3593,8 +3629,10 @@ matches the snapshot with default values:
         targetCPUUtilization: 75
         targetMemoryUtilization: 100
       config:
+        connectors:
+          forward/exp/otlp_gateway: {}
         exporters:
-          otlp_grpc:
+          otlp_grpc/metrics/(exp/otlp_gateway):
             balancer_name: round_robin
             endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
             retry_on_failure:
@@ -3630,7 +3668,7 @@ matches the snapshot with default values:
               min_size: 0
               sizer: items
             wait_for_result: true
-          redaction/basic_v1:
+          redaction/basic_v1/(exp/otlp_gateway):
             allow_all_keys: true
             blocked_key_patterns:
               - (?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$
@@ -3657,13 +3695,19 @@ matches the snapshot with default values:
           pipelines:
             metrics:
               exporters:
-                - otlp_grpc
+                - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
-                - redaction/basic_v1
                 - queue_batch
               receivers:
                 - prometheus
+            metrics/(exp/otlp_gateway):
+              exporters:
+                - otlp_grpc/metrics/(exp/otlp_gateway)
+              processors:
+                - redaction/basic_v1/(exp/otlp_gateway)
+              receivers:
+                - forward/exp/otlp_gateway
           telemetry:
             logs:
               processors:
@@ -3935,8 +3979,10 @@ matches the snapshot with default values:
       namespace: NAMESPACE
     spec:
       config:
+        connectors:
+          forward/exp/otlp_gateway: {}
         exporters:
-          otlp_grpc:
+          otlp_grpc/metrics/(exp/otlp_gateway):
             balancer_name: round_robin
             endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
             retry_on_failure:
@@ -3972,7 +4018,7 @@ matches the snapshot with default values:
               min_size: 0
               sizer: items
             wait_for_result: true
-          redaction/basic_v1:
+          redaction/basic_v1/(exp/otlp_gateway):
             allow_all_keys: true
             blocked_key_patterns:
               - (?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$
@@ -3994,13 +4040,19 @@ matches the snapshot with default values:
           pipelines:
             metrics:
               exporters:
-                - otlp_grpc
+                - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
-                - redaction/basic_v1
                 - queue_batch
               receivers:
                 - prometheus
+            metrics/(exp/otlp_gateway):
+              exporters:
+                - otlp_grpc/metrics/(exp/otlp_gateway)
+              processors:
+                - redaction/basic_v1/(exp/otlp_gateway)
+              receivers:
+                - forward/exp/otlp_gateway
           telemetry:
             logs:
               processors:

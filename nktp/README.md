@@ -370,8 +370,6 @@ to distribute exports across gateway replicas with mutual TLS.
 `tls.server_name_override` verifies the regular Service name
 `nktp-gateway-<signal>-collector`, keeping existing certificates valid during
 upgrades. Gateway certificates also include the headless Service names.
-When changing an exporter destination, set its TLS name override to the
-certificate name or `""` to verify the endpoint name.
 
 Each gateway defaults to an approximately 0.48 GiB persistent sending queue
 measured in serialized bytes. Watchdog has three persistent queues of
@@ -437,7 +435,7 @@ Scale-down uses Kubernetes defaults.
 Enabled in the default Collector configurations in `values.yaml`.
 
 - Masks recognized credentials in log bodies, including nested bodies, and in log attributes, metric data point attributes, span attributes and events, and resource/scope attributes. Uses `****`, including for quoted JSON and Basic/Bearer text. Preserves keys and counters such as `token_count`. No hashing.
-- Runs last in the default source and gateway pipelines. Customize rules under `<workload>.otelcol.config.processors`, or disable redaction by removing its references from the relevant pipeline processor lists. Custom pipelines must include redaction explicitly.
+- Runs last before export. Gateway and watchdog pipelines, and the node Collector's pipelines to watchdog, list it last in their processors; customize those rules under `<workload>.otelcol.config.processors`, or disable redaction by removing its references from the relevant pipeline processor lists. Pipelines that export to the gateways through the `otlp_gateway` blueprint run it inside the blueprint; add, replace, or remove its patterns by name with the blueprint's `blocked_key_patterns` and `blocked_values` parameters. Custom pipelines that export elsewhere must include redaction explicitly.
 - Basic matching does not cover OTLP `Metric.metadata`, exemplar `filtered_attributes`, span names, span link attributes, recursive key matching inside attribute maps and arrays, unknown credential names, or complex and encoded secrets. Attribute maps and arrays can still match value patterns through their text representation.
 - Watchdog redacts other collectors' diagnostic exports (`service.telemetry`) because internal logs can include samples of rejected data. Sending these exports directly to a backend bypasses redaction.
 - Watchdog's sidecar redacts watchdog's own logs, metrics, and traces, plus its own logs and metrics. Configure it under `watchdog.sidecar.otelcol.config`. Watchdog keeps `basic` tracing and the sidecar's own tracing stays disabled.

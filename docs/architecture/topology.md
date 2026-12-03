@@ -49,10 +49,9 @@ flowchart LR
 | [Logs, metrics, and traces gateways](../components/gateways.md) | `gateway_logs`, `gateway_metrics`, `gateway_traces` | One StatefulSet each, 2 to 128 replicas | OTLP over gRPC with mTLS | Backend |
 | [Watchdog](../components/watchdog.md) | `watchdog` | StatefulSet, 2 to 16 replicas | Self-telemetry from NKTP components | Backend |
 
-Each Collector's exporters name the next hop explicitly. For example, the node
-collector's `otlp_grpc/metrics` exporter sends to
-`dns:///nktp-gateway-metrics-collector-headless:4317` over OTLP/gRPC. To change where a signal goes,
-change the exporter in that Collector's configuration.
+Each Collector's configuration names the next hop explicitly. For example, the
+node collector's `otlp_gateway` blueprint sends metrics to
+`dns:///nktp-gateway-metrics-collector-headless:4317` over OTLP/gRPC.
 
 ## Metrics scraping
 

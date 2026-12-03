@@ -20,7 +20,7 @@ func TestCheck(t *testing.T) {
 		"allowed functions and actions": {definition: `
 version: 1.2.0-rc.1
 description: d
-template: '{{ with .values.a }}{{ toJson . }}{{ end }}{{ .values.b | default "x" | quote }}{{ required "c" .values.c }}{{ if not .values.d }}{{ fail "d" }}{{ end }}{{ printf "%s" .forward }}'
+template: '{{ with .values.a }}{{ toJson . }}{{ end }}{{ .values.b | default "x" | quote }}{{ required "c" .values.c }}{{ if not .values.d }}{{ fail "d" }}{{ end }}{{ printf "%s" .forward }}{{ $e := dict "f" "g" }}{{ $_ := set $e "h" "i" }}{{ $_ := unset $e "f" }}'
 `},
 		"cluster lookup":        {definition: "version: 1.0.0\ndescription: d\ntemplate: '{{ lookup \"v1\" \"Secret\" \"ns\" \"name\" }}'", err: `function "lookup" not defined`},
 		"chart template":        {definition: "version: 1.0.0\ndescription: d\ntemplate: '{{ include \"nktp.image\" . }}'", err: `function "include" not defined`},

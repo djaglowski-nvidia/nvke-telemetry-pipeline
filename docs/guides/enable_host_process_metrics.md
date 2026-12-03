@@ -33,8 +33,8 @@ daemonset:
         pipelines:
           metrics/process:
             receivers: [host_metrics]
-            processors: [memory_limiter, resource/node, redaction/basic_v1]
-            exporters: [otlp_grpc/metrics]
+            processors: [memory_limiter, resource/node]
+            exporters: [blueprint/otlp_gateway]
 ```
 
 A separate pipeline avoids copying the default `metrics` pipeline's `receivers`
@@ -89,7 +89,7 @@ daemonset:
       service:
         pipelines:
           metrics/process:
-            processors: [memory_limiter, resource/node, transform/process, redaction/basic_v1]
+            processors: [memory_limiter, resource/node, transform/process]
 ```
 
 To reduce volume:

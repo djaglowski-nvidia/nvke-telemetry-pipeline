@@ -58,10 +58,10 @@ tests:
               external_labels: {nktp_metrics_pool: nodeless}
             scrape_configs: []
       - equal:
-          path: spec.config.exporters.otlp_grpc.endpoint
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].endpoint
           value: dns:///nktp-gateway-metrics-collector-headless:4317
       - equal:
-          path: spec.config.exporters.otlp_grpc.tls
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].tls
           value:
             ca_file: /etc/nktp/internal-tls/client/ca.crt
             cert_file: /etc/nktp/internal-tls/client/tls.crt
@@ -73,8 +73,12 @@ tests:
           value:
             metrics:
               receivers: [prometheus]
-              processors: [memory_limiter, redaction/basic_v1, queue_batch]
-              exporters: [otlp_grpc]
+              processors: [memory_limiter, queue_batch]
+              exporters: [forward/exp/otlp_gateway]
+            metrics/(exp/otlp_gateway):
+              receivers: [forward/exp/otlp_gateway]
+              processors: [redaction/basic_v1/(exp/otlp_gateway)]
+              exporters: [otlp_grpc/metrics/(exp/otlp_gateway)]
       - equal:
           path: spec.config.service.telemetry.resource
           value:
