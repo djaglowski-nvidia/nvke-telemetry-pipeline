@@ -494,7 +494,7 @@ When `global.clusterName` is empty, the value is `unknown`.
 
 | Chart | Version | Installs | Enabled by default | Values key |
 | --- | --- | --- | --- | --- |
-| opentelemetry-kube-stack | 0.28.0 | OpenTelemetry Operator and CRDs | Yes | `opentelemetry-kube-stack` |
+| opentelemetry-kube-stack | 0.28.1 | OpenTelemetry Operator and CRDs | Yes | `opentelemetry-kube-stack` |
 | prometheus-node-exporter | 4.56.1 | node-exporter | Yes | `node-exporter` |
 | metrics-server | 3.14.0 | Kubernetes resource metrics API | No | `metrics-server` |
 | prometheus-blackbox-exporter | 11.21.2 | blackbox_exporter | No | `blackbox-exporter` |
@@ -516,7 +516,7 @@ The table explains when each image runs; Helm test images are excluded.
 
 | Full image reference | When it runs |
 | --- | --- |
-| `docker.io/grafana/otel-lgtm:0.41.1` | Runs only when `otel-lgtm.enabled=true` |
+| `docker.io/grafana/otel-lgtm:0.41.2` | Runs only when `otel-lgtm.enabled=true` |
 | `ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.166.0` | Runs in Collector workloads and their sidecars |
 | `ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.162.0` | Runs only when `opentelemetry-kube-stack.opentelemetry-operator.enabled=true` |
 | `ghcr.io/open-telemetry/opentelemetry-operator/target-allocator:0.162.0` | Runs by default for node, large-target, nodeless, and watchdog Collectors |
