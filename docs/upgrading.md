@@ -111,6 +111,10 @@ receiver settings are unchanged. Before upgrading:
   no longer apply.
 - In receiver lists you replaced for those pipelines, list
   `blueprint/otlp_internal` instead of the removed receivers.
+- To keep settings the blueprint has no parameter for, such as other
+  certificate, key, or client CA files, define the complete receiver in your
+  values instead, because the chart no longer defines it. List it in place of
+  `blueprint/otlp_internal` in those pipelines' receivers.
 - To accept OTLP/HTTP on a gateway, add your own OTLP receiver with an `http`
   protocol to its pipeline.
 
