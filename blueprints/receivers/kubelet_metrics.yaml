@@ -43,6 +43,9 @@ blueprints:
         {{- $_ := unset $jobs $job }}
         {{- end }}
         {{- end }}
+        {{- if not $jobs }}
+        {{- fail "kubelet_metrics: jobs must keep at least one job. To stop scraping the kubelet, remove blueprint/kubelet_metrics from the pipeline." }}
+        {{- end }}
         {{- range $job, $named := $values.metric_relabel_configs }}
         {{- if ne (printf "%T" $named) "<nil>" }}
         {{- $merged := index $rules $job | default dict }}
@@ -58,6 +61,10 @@ blueprints:
         {{- $_ := unset $rules $job }}
         {{- end }}
         {{- end }}
+        {{- $tls := dict "insecure_skip_verify" true }}
+        {{- if ne (printf "%T" $values.tls_config) "<nil>" }}
+        {{- $tls = $values.tls_config }}
+        {{- end }}
         receivers:
           prometheus:
             config:
@@ -71,7 +78,7 @@ blueprints:
                   authorization:
                     type: Bearer
                     credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
-                  tls_config: {{ $values.tls_config | default (dict "insecure_skip_verify" true) | toJson }}
+                  tls_config: {{ toJson $tls }}
                   static_configs:
                     - targets: ["127.0.0.1:10250"] # Replaced with the node IP before scraping.
                       labels:
