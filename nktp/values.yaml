@@ -7,12 +7,16 @@
 # False preserves the node allocator's namespace RBAC options below.
 targetAllocatorClusterSecretAccess: false
 
-# Optionally label an existing release namespace before installing workloads.
+# Ensure the release namespace has privileged Pod Security enforcement before workloads.
 # Helm must still create the namespace with --create-namespace, or it must exist.
-# Leave disabled when platform automation already manages namespace labels.
+# An already-correct label produces an empty patch, preserving its field manager.
+# A different value fails the hook instead of overriding the platform's policy.
 namespace:
   labeling:
-    enabled: false
+    # Allow this mandatory hook to run on fully tainted clusters, including NoExecute taints.
+    # Replace with a narrower list, or [] to use Kubernetes' default tolerations.
+    tolerations:
+      - operator: Exists
     image:
       registry: registry.k8s.io
       repository: kubectl
@@ -46,8 +50,8 @@ global:
   imageRegistry: ""
 
   # Existing registry Secret references for all NKTP Collectors, their sidecars,
-  # and (through the Operator) their Target Allocators. Secrets must exist in the
-  # release namespace.
+  # (through the Operator) their Target Allocators, and the namespace-labeling hook.
+  # Secrets must exist in the release namespace before install/upgrade hooks run.
   imagePullSecrets: []
 
   # Cluster name to set as k8s.cluster.name on telemetry that leaves NKTP for the

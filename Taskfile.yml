@@ -97,7 +97,17 @@ tasks:
       # CLI_ARGS go to the main run only, so a -o report is not overwritten by this run.
       - helm unittest --skip-schema-validation -f 'tests/skip-schema-validation/*_test.yaml' nktp
       - task: test:client-side-apply
+      - task: test:namespace-labeling
       - task: test:sizing-examples
+
+  test:namespace-labeling:
+    desc: Verify namespace labeling preserves correct labels and propagates API failures
+    dir: tests
+    preconditions:
+      - sh: command -v kubectl
+        msg: kubectl must be on PATH; this test runs the hook's kubectl command on the host
+    cmds:
+      - go test -tags integration -count=1 -run '^TestNamespaceLabeling$' ./integration
 
   test:sizing-examples:
     desc: Verify sizing example coverage and Helm overrides

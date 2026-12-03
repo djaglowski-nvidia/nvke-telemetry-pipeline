@@ -4,8 +4,11 @@ Tests use [helm-unittest](https://github.com/helm-unittest/helm-unittest):
 
 ```sh
 helm plugin install https://github.com/helm-unittest/helm-unittest.git --version 1.1.2 --verify=false
-task test   # from the repository root; Python 3 and Go are also required
+task test   # from the repository root; Python 3, Go and kubectl are also required
 ```
+
+The namespace-labeling integration test runs the hook's kubectl command on the
+host against a local test API; it does not require a Kubernetes cluster.
 
 The default output of NKTP's own templates is always covered by a snapshot
 (`default_snapshot_test.yaml`, goldens in `__snapshot__/`). Its post-renderer

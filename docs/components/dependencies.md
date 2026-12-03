@@ -70,7 +70,9 @@ alternative.
 
 Set `global.imagePullSecrets: [{name: registry-credentials}]` to share existing
 registry Secrets in the release namespace across NKTP Collectors, their sidecars,
-and Target Allocators.
+Target Allocators, and the namespace-labeling hook. The hook needs these Secrets
+before install/upgrade hooks run; provision them in the release namespace before
+installing NKTP.
 Override `<component>.kubernetes.imagePullSecrets` to replace the list, or use
 `[]` to opt out of the chart's shared default.
 

@@ -5,22 +5,14 @@ suite: Release namespace labeling
 templates:
   - templates/namespace-labeling.yaml
 tests:
-  - it: does not add resources by default
+  - it: always renders the labeling Job and its RBAC with default values
     asserts:
       - hasDocuments:
-          count: 0
-  - it: does not add resources when explicitly disabled
-    set:
-      namespace.labeling.enabled: false
-    asserts:
-      - hasDocuments:
-          count: 0
+          count: 4
   - it: renders labeling hooks without a Namespace resource
     release:
       name: telemetry
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     asserts:
       - hasDocuments:
           count: 4
@@ -37,8 +29,6 @@ tests:
   - it: grants only get and patch access to the release namespace
     release:
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: ClusterRole
@@ -61,8 +51,6 @@ tests:
   - it: creates the service account before the labeling Job
     release:
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: ServiceAccount
@@ -80,8 +68,6 @@ tests:
     release:
       name: telemetry
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: ClusterRoleBinding
@@ -108,8 +94,6 @@ tests:
     release:
       name: telemetry
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: Job
@@ -136,7 +120,7 @@ tests:
             - namespace
             - custom-telemetry
             - pod-security.kubernetes.io/enforce=privileged
-            - --overwrite=true
+            - --field-manager=nktp-namespace-labeling
       - matchRegex:
           path: spec.template.spec.containers[0].image
           pattern: '^registry\.k8s\.io/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'
@@ -147,8 +131,6 @@ tests:
           path: spec.backoffLimit
           value: 3
   - it: can start under restricted Pod Security enforcement
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: Job
@@ -171,7 +153,6 @@ tests:
               drop: [ALL]
   - it: honors image and resource overrides
     set:
-      namespace.labeling.enabled: true
       namespace.labeling.image:
         registry: mirror.example.com
         repository: tools/kubectl
@@ -193,7 +174,6 @@ tests:
             limits: {cpu: 200m, memory: 256Mi}
   - it: honors the global image registry
     set:
-      namespace.labeling.enabled: true
       global.imageRegistry: mirror.example.com
     documentSelector:
       path: kind
@@ -202,18 +182,77 @@ tests:
       - matchRegex:
           path: spec.template.spec.containers[0].image
           pattern: '^mirror\.example\.com/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'
-  - it: rejects a quoted false value
+  - it: tolerates all taints by default without requiring registry credentials
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations
+          value: [{operator: Exists}]
+      - notExists:
+          path: spec.template.spec.imagePullSecrets
+  - it: replaces the default tolerations with custom scheduling constraints
     set:
-      namespace.labeling.enabled: "false"
+      namespace.labeling.tolerations:
+        - key: dedicated
+          operator: Equal
+          value: telemetry
+          effect: NoSchedule
+        - key: maintenance
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 60
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: dedicated
+              operator: Equal
+              value: telemetry
+              effect: NoSchedule
+            - key: maintenance
+              operator: Exists
+              effect: NoExecute
+              tolerationSeconds: 60
+  - it: allows opting out of the broad toleration
+    set:
+      namespace.labeling.tolerations: []
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - notExists:
+          path: spec.template.spec.tolerations
+  - it: uses shared registry credentials with a private image registry
+    set:
+      global.imageRegistry: mirror.example.com
+      global.imagePullSecrets: [{name: registry-a}, {name: registry-b}]
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^mirror\.example\.com/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value: [{name: registry-a}, {name: registry-b}]
+  - it: rejects non-list tolerations
+    set:
+      namespace.labeling.tolerations: invalid
     asserts:
       - failedTemplate:
-          errorPattern: '/namespace/labeling/enabled.*got string, want boolean'
-  - it: rejects a quoted true value
+          errorPattern: '/namespace/labeling/tolerations.*got string, want array'
+  - it: rejects the removed namespace labeling switch
     set:
-      namespace.labeling.enabled: "true"
+      namespace.labeling.enabled: false
     asserts:
       - failedTemplate:
-          errorPattern: '/namespace/labeling/enabled.*got string, want boolean'
+          errorPattern: '/namespace/labeling.*additional properties.*enabled.*not allowed'
   - it: rejects the removed namespace creation option
     set:
       namespace.create: true

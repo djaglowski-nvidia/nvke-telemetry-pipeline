@@ -20,8 +20,8 @@ node directory for log checkpoints. For alternatives, see:
 - [Keep node log checkpoints in memory](guides/configure_daemonset_log_checkpoints.md#without-persistent-checkpoints).
 
 NKTP's namespace needs `pod-security.kubernetes.io/enforce: privileged`.
-If your platform does not manage this label, enable `namespace.labeling.enabled: true`
-and follow [Configure namespace labels](guides/configure_namespace_labels.md).
+A hook ensures this label before every install and upgrade, preserving its field
+manager when it is already correct. See [Configure namespace labels](guides/configure_namespace_labels.md).
 
 ## Check readiness
 

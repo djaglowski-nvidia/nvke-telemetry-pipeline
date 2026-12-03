@@ -120,7 +120,7 @@ func discover(data []byte) (imageSet, error) {
 			}
 			use = "Helm hook: " + hooks
 			if text(at(resource, "metadata", "labels", "app.kubernetes.io/name")) == "nktp-namespace-labeling" {
-				use = "Runs before install or upgrade when `namespace.labeling.enabled=true`"
+				use = "Runs before install or upgrade"
 			}
 		} else {
 			component := text(at(resource, "metadata", "labels", "app.kubernetes.io/name"))
@@ -198,7 +198,7 @@ func discover(data []byte) (imageSet, error) {
 }
 
 func render(ctx context.Context, root string) (imageSet, error) {
-	args := []string{"template", "nktp", filepath.Join(root, "nktp"), "--set", "metrics-server.enabled=true", "--set", "blackbox-exporter.enabled=true", "--set", "namespace.labeling.enabled=true"}
+	args := []string{"template", "nktp", filepath.Join(root, "nktp"), "--set", "metrics-server.enabled=true", "--set", "blackbox-exporter.enabled=true"}
 	command := exec.CommandContext(ctx, "helm", args...)
 	var stderr bytes.Buffer
 	command.Stderr = &stderr

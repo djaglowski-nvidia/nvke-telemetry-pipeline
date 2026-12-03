@@ -132,7 +132,7 @@ func TestDiscoverEffectiveImages(t *testing.T) {
 		"ghcr.io/test/operator:123.1.0":    {"Operator"},
 		"ghcr.io/test/collector:123.4.0":   {"Collector", "Collector sidecar"},
 		"ghcr.io/test/allocator:123.3.0":   {"Target Allocator"},
-		"example.com/test/setup:fixture":   {"Runs before install or upgrade when `namespace.labeling.enabled=true`"},
+		"example.com/test/setup:fixture":   {"Runs before install or upgrade"},
 		"example.com/test/kubectl:fixture": {"Helm hook: pre-delete"},
 	} {
 		for _, use := range uses {

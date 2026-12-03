@@ -11,7 +11,7 @@
       "properties": {
         "imagePullSecrets": {
           "type": "array",
-          "description": "Existing registry Secret references shared by NKTP Collectors and compatible dependencies.",
+          "description": "Existing registry Secret references shared by NKTP Collectors, the namespace-labeling hook and compatible dependencies. Secrets must exist before install/upgrade hooks run.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -31,7 +31,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "enabled": {"type": "boolean"},
+            "tolerations": {
+              "type": "array",
+              "items": {"type": "object"}
+            },
             "image": {
               "type": "object",
               "properties": {

@@ -2,7 +2,6 @@
 SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 SPDX-License-Identifier: Apache-2.0
 */ -}}
-{{- if .Values.namespace.labeling.enabled }}
 {{- $name := printf "%s-ns-labels-%s" (.Release.Name | trunc 40 | trimSuffix "-") (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 8) }}
 {{- $labels := dict "app.kubernetes.io/name" "nktp-namespace-labeling" "app.kubernetes.io/instance" .Release.Name "nktp.nvidia.io/release-namespace" .Release.Namespace }}
 apiVersion: v1
@@ -71,6 +70,14 @@ spec:
       serviceAccountName: {{ $name }}
       automountServiceAccountToken: true
       restartPolicy: Never
+      {{- with .Values.namespace.labeling.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -81,13 +88,15 @@ spec:
       containers:
         - name: label-namespace
           image: {{ include "nktp.image" (dict "imageRegistry" .Values.global.imageRegistry "image" .Values.namespace.labeling.image) | quote }}
+          # kubectl sends an empty merge patch when the label is already correct,
+          # leaving the value and its existing field manager unchanged.
           command: [kubectl]
           args:
             - label
             - namespace
             - {{ .Release.Namespace | quote }}
             - pod-security.kubernetes.io/enforce=privileged
-            - --overwrite=true
+            - --field-manager=nktp-namespace-labeling
           env:
             - name: HOME
               value: /tmp
@@ -104,4 +113,3 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
-{{- end }}
