@@ -53,8 +53,8 @@ pools, and the cluster events Collector now declare
 `exporters.blueprint/otlp_gateway` instead of their `otlp_grpc` exporters to the
 gateways, which the node Collector named `otlp_grpc/logs`, `otlp_grpc/metrics`,
 and `otlp_grpc/traces`. The blueprint sends each signal to its gateway and runs
-its own `redaction/basic_v1`, with fixed rules, before export, so those
-pipelines no longer list it. Before upgrading:
+its own `redaction/basic_v1` before export, so those pipelines no longer list
+it. Before upgrading:
 
 - Move overrides of those exporters' queue size, export concurrency, and TLS
   settings to the [blueprint's parameters](../blueprints/exporters/otlp_gateway.yaml).
@@ -69,8 +69,9 @@ pipelines no longer list it. Before upgrading:
   `blueprint/otlp_gateway` instead of the removed exporters. In processor lists
   you replaced for them, remove `redaction/basic_v1`.
 - Overrides of a Collector's `redaction/basic_v1` no longer apply to those
-  pipelines. To keep custom rules, define a redaction processor with all of its
-  settings, and add it to their processor lists.
+  pipelines. Move custom patterns to the blueprint's `blocked_key_patterns` and
+  `blocked_values` parameters. For other custom settings, define a redaction
+  processor with all of its settings, and add it to their processor lists.
 
 The Collectors' own metrics now name these exporters
 `otlp_grpc/<signal>/(exp/otlp_gateway)`.

@@ -34,11 +34,14 @@ const (
 // built-in template functions. Parsing checks only names, so these are stubs.
 var allowedFunctions = template.FuncMap{
 	"default":  stub,
+	"dict":     stub,
 	"fail":     stub,
 	"list":     stub,
 	"quote":    stub,
 	"required": stub,
+	"set":      stub,
 	"toJson":   stub,
+	"unset":    stub,
 }
 
 func stub(...any) any { return nil }

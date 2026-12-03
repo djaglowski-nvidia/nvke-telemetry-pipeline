@@ -211,6 +211,29 @@ tests:
           path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].tls
           value: {insecure: true}
 
+  - it: merges otlp_gateway's named redaction patterns with its defaults, in name order
+    template: templates/cluster-events.yaml
+    set:
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.blocked_key_patterns:
+        credential_keys: '(?i)^secret'
+        session_ids: '(?i)^session[._-]?id'
+      cluster_events.otelcol.config.exporters.blueprint/otlp_gateway.blocked_values:
+        api_headers: '(?i)x-api-secret:\s*\S+'
+        bearer_tokens: null
+    asserts:
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_key_patterns
+          value: ['(?i)^secret', '(?i)^session[._-]?id']
+      - lengthEqual:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_values
+          count: 2
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_values[0]
+          value: '(?i)x-api-secret:\s*\S+'
+      - matchRegex:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_gateway)"].blocked_values[1]
+          pattern: passwd
+
   - it: requires otlp_gateway's queue_size
     template: templates/cluster-events.yaml
     set:
