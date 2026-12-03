@@ -136,6 +136,7 @@ tests:
           value:
             forward/exp/otlp_gateway: {}
             forward/exp/otlp_watchdog: {}
+            forward/rcv/kubelet_metrics: {}
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_watchdog)"]
           value:
@@ -275,3 +276,81 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'nvcb: blueprints must be a map'
+
+  - it: merges kubelet_metrics' named jobs and relabel rules with its defaults, in name order
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/kubelet_metrics:
+        jobs:
+          kubelet-probes: null
+          kubelet-resource: /metrics/resource
+        metric_relabel_configs:
+          kubelet-cadvisor:
+            spec: null
+          kubelet-resource:
+            kube_system:
+              source_labels: [namespace]
+              regex: kube-system
+              action: drop
+    asserts:
+      - lengthEqual:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs
+          count: 3
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[0].job_name
+          value: kubelet
+      - notExists:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[0].metric_relabel_configs
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].job_name
+          value: kubelet-cadvisor
+      - lengthEqual:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].metric_relabel_configs
+          count: 7
+      - notContains:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].metric_relabel_configs
+          content: {source_labels: [__name__], action: drop, regex: container_spec.*}
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[2].job_name
+          value: kubelet-resource
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[2].metrics_path
+          value: /metrics/resource
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[2].relabel_configs[4]
+          value: {target_label: metrics_path, replacement: /metrics/resource}
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[2].metric_relabel_configs
+          value: [{source_labels: [namespace], regex: kube-system, action: drop}]
+
+  - it: applies kubelet_metrics' TLS settings and scrape timing to every job
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/kubelet_metrics:
+        tls_config: {ca_file: /etc/nktp/kubelet-serving-ca/ca.crt}
+        scrape_interval: 1m
+        scrape_timeout: 20s
+    asserts:
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[0].tls_config
+          value: {ca_file: /etc/nktp/kubelet-serving-ca/ca.crt}
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[2].tls_config
+          value: {ca_file: /etc/nktp/kubelet-serving-ca/ca.crt}
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].scrape_interval
+          value: 1m
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].scrape_timeout
+          value: 20s
+
+  - it: removes all of a kubelet_metrics job's relabel rules when its rules are null
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/kubelet_metrics.metric_relabel_configs.kubelet-cadvisor: null
+    asserts:
+      - equal:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].job_name
+          value: kubelet-cadvisor
+      - notExists:
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[1].metric_relabel_configs

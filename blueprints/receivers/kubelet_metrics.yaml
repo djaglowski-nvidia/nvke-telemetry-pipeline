@@ -1,0 +1,104 @@
+blueprints:
+  receivers:
+    kubelet_metrics:
+      version: 0.1.0
+      description: |
+        Scrapes the local kubelet over HTTPS, authenticating with the Pod's service
+        account token, which needs read access to nodes/metrics. Reads the kubelet's
+        address from the OTEL_K8S_NODE_IP environment variable and the node label
+        from NODE_NAME, which NKTP's node Collector sets.
+        Use it in a metrics pipeline.
+        Parameters:
+          jobs (optional): scrape jobs, as a map from a job name to a kubelet metrics path. Defaults to kubelet (/metrics), kubelet-cadvisor (/metrics/cadvisor), and kubelet-probes (/metrics/probes).
+          metric_relabel_configs (optional): rules for each job's scraped series, as a map from a job name to a map from a rule name to a Prometheus relabel rule. Defaults to kubelet-cadvisor rules from kube-prometheus-stack that drop less useful series: container_cpu, container_fs, container_memory, container_processes, memory_failures_hierarchy, network_host_interfaces, spec, and without_pod.
+          scrape_interval (optional): Defaults to 30s.
+          scrape_timeout (optional): Defaults to 10s.
+          tls_config (optional): replaces the default {insecure_skip_verify: true} in every job, such as {ca_file: /etc/nktp/kubelet-serving-ca/ca.crt}.
+        The jobs and metric_relabel_configs parameters merge with the defaults by
+        name, because Helm merges maps but replaces lists. A new name adds an entry,
+        a default's name replaces that default, and null removes it. Rule names only
+        identify rules and do not appear in the rendered configuration. Rules apply
+        in name order.
+      template: |
+        {{- $values := .values }}
+        {{- $jobs := dict
+              "kubelet" "/metrics"
+              "kubelet-cadvisor" "/metrics/cadvisor"
+              "kubelet-probes" "/metrics/probes" }}
+        {{- /* The kubelet-cadvisor rules are copied from kube-prometheus-stack:
+               https://github.com/prometheus-community/helm-charts/blob/4713c624771a48e99f16dec9eb55ec8204f06830/charts/kube-prometheus-stack/values.yaml#L1952 */}}
+        {{- $rules := dict "kubelet-cadvisor" (dict
+              "container_cpu" (dict "source_labels" (list "__name__") "action" "drop" "regex" "container_cpu_(cfs_throttled_seconds_total|load_average_10s|system_seconds_total|user_seconds_total)")
+              "container_fs" (dict "source_labels" (list "__name__") "action" "drop" "regex" "container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)")
+              "container_memory" (dict "source_labels" (list "__name__") "action" "drop" "regex" "container_memory_(mapped_file|swap)")
+              "container_processes" (dict "source_labels" (list "__name__") "action" "drop" "regex" "container_(file_descriptors|tasks_state|threads_max)")
+              "memory_failures_hierarchy" (dict "source_labels" (list "__name__" "scope") "action" "drop" "regex" "container_memory_failures_total;hierarchy")
+              "network_host_interfaces" (dict "source_labels" (list "__name__" "interface") "action" "drop" "regex" "container_network_.*;(cali|cilium|cni|lxc|nodelocaldns|tunl).*")
+              "spec" (dict "source_labels" (list "__name__") "action" "drop" "regex" "container_spec.*")
+              "without_pod" (dict "source_labels" (list "id" "pod") "action" "drop" "regex" ".+;")) }}
+        {{- range $job, $path := $values.jobs }}
+        {{- if $path }}
+        {{- $_ := set $jobs $job $path }}
+        {{- else }}
+        {{- $_ := unset $jobs $job }}
+        {{- end }}
+        {{- end }}
+        {{- range $job, $named := $values.metric_relabel_configs }}
+        {{- if $named }}
+        {{- $merged := index $rules $job | default dict }}
+        {{- range $name, $rule := $named }}
+        {{- if $rule }}
+        {{- $_ := set $merged $name $rule }}
+        {{- else }}
+        {{- $_ := unset $merged $name }}
+        {{- end }}
+        {{- end }}
+        {{- $_ := set $rules $job $merged }}
+        {{- else }}
+        {{- $_ := unset $rules $job }}
+        {{- end }}
+        {{- end }}
+        receivers:
+          prometheus:
+            config:
+              scrape_configs:
+                {{- range $job, $path := $jobs }}
+                - job_name: {{ toJson $job }}
+                  scrape_interval: {{ $values.scrape_interval | default "30s" | toJson }}
+                  scrape_timeout: {{ $values.scrape_timeout | default "10s" | toJson }}
+                  scheme: https
+                  metrics_path: {{ toJson $path }}
+                  authorization:
+                    type: Bearer
+                    credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+                  tls_config: {{ $values.tls_config | default (dict "insecure_skip_verify" true) | toJson }}
+                  static_configs:
+                    - targets: ["127.0.0.1:10250"] # Replaced with the node IP before scraping.
+                      labels:
+                        __tmp_kubelet_host: ${env:OTEL_K8S_NODE_IP}
+                  relabel_configs:
+                    - source_labels: [__tmp_kubelet_host]
+                      regex: (.+:.*)
+                      target_label: __address__
+                      replacement: "[$$1]:10250"
+                    - source_labels: [__tmp_kubelet_host]
+                      regex: ([^:]+)
+                      target_label: __address__
+                      replacement: "$$1:10250"
+                    - target_label: node
+                      replacement: ${env:NODE_NAME}
+                    - target_label: endpoint
+                      replacement: https-metrics
+                    - target_label: metrics_path
+                      replacement: {{ toJson $path }}
+                  {{- with index $rules $job }}
+                  metric_relabel_configs:
+                    {{- range . }}
+                    - {{ toJson . }}
+                    {{- end }}
+                  {{- end }}
+                {{- end }}
+        pipelines:
+          metrics:
+            receivers: [prometheus]
+            exporters: [{{ .forward }}]
