@@ -6,30 +6,50 @@ These scrapes do not use a ServiceMonitor or the Target Allocator. The collector
 authenticates with its projected service-account token and has read-only
 `nodes/metrics` permission.
 
-The scrape jobs are in the `prometheus/kubelet` receiver of
-`daemonset.otelcol.config` in `nktp/values.yaml`. By default there are three jobs:
+The scrapes come from the `kubelet_metrics` blueprint, declared as
+`receivers.blueprint/kubelet_metrics` in `daemonset.otelcol.config`. Its `jobs`
+parameter maps each scrape job's name to a kubelet metrics path. By default
+there are three jobs:
 
 - `kubelet` scrapes `/metrics`.
-- `kubelet-cadvisor` scrapes `/metrics/cadvisor`. Its `metric_relabel_configs`
-  are [copied from kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/blob/4713c624771a48e99f16dec9eb55ec8204f06830/charts/kube-prometheus-stack/values.yaml#L1952).
+- `kubelet-cadvisor` scrapes `/metrics/cadvisor`. Its relabel rules are
+  [copied from kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/blob/4713c624771a48e99f16dec9eb55ec8204f06830/charts/kube-prometheus-stack/values.yaml#L1952).
   They drop samples that are less useful, always zero, overlapping with
   kube-state-metrics, from host network interfaces, or from cgroups with no pod.
 - `kubelet-probes` scrapes `/metrics/probes`.
 
-The chart renders this configuration exactly as written. To change the scrapes,
-change the configuration. Helm replaces a list in your values file as a whole,
-so copy the full `scrape_configs` list from `nktp/values.yaml` into your values
-file and change your copy.
+The blueprint's `description` under `blueprints.receivers.kubelet_metrics` in
+`nktp/values.yaml` lists its parameters and the names of the default rules.
 
 ## Change the scrapes
 
-- To stop scraping cAdvisor or probes, remove the `kubelet-cadvisor` or
-  `kubelet-probes` job, respectively.
-- To change the cAdvisor filters, edit the job's `metric_relabel_configs`.
-- To scrape `/metrics/resource`, copy the `kubelet` job.
-  Then give the copy a new `job_name`, such as `kubelet-resource`, and set both
-  `metrics_path` and the `replacement` of the `metrics_path` relabel rule to the
-  new path.
+The `jobs` and `metric_relabel_configs` parameters are maps, so your values file
+sets only the entries you change. A new name adds an entry, an existing name
+replaces it, and `null` removes it. Relabel rules apply in name order. Edit this
+example and add it to your values file:
+
+```yaml
+daemonset:
+  otelcol:
+    config:
+      receivers:
+        blueprint/kubelet_metrics:
+          jobs:
+            kubelet-probes: null # Stop scraping /metrics/probes.
+            kubelet-resource: /metrics/resource # Also scrape /metrics/resource.
+          metric_relabel_configs:
+            kubelet-cadvisor:
+              spec: null # Keep the container_spec series.
+              # Also drop series from the monitoring namespace.
+              monitoring:
+                source_labels: [namespace]
+                regex: monitoring
+                action: drop
+```
+
+To scrape less often, set the blueprint's `scrape_interval`, which defaults to
+`30s`, and its `scrape_timeout`, which defaults to `10s` and must not exceed the
+interval.
 
 ## Verify kubelet certificates
 
@@ -75,12 +95,17 @@ daemonset:
         readOnly: true
 ```
 
-Finally, set `tls_config` in each kubelet scrape job:
+Finally, set the blueprint's `tls_config` parameter. It replaces the default,
+which skips verification, in every job:
 
 ```yaml
-tls_config:
-  ca_file: /etc/nktp/kubelet-serving-ca/ca.crt
-  insecure_skip_verify: false
+daemonset:
+  otelcol:
+    config:
+      receivers:
+        blueprint/kubelet_metrics:
+          tls_config:
+            ca_file: /etc/nktp/kubelet-serving-ca/ca.crt
 ```
 
 ## Use with kube-prometheus-stack

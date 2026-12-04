@@ -96,7 +96,7 @@ tests:
   - it: scrapes local kubelet, filtered cAdvisor, and probe metrics directly by default
     asserts:
       - equal:
-          path: spec.config.receivers["prometheus/kubelet"].config.scrape_configs
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs
           value:
             - job_name: kubelet
               scrape_interval: 30s
@@ -211,7 +211,7 @@ tests:
                 - target_label: metrics_path
                   replacement: /metrics/probes
       - notExists:
-          path: spec.config.receivers["prometheus/kubelet"].target_allocator
+          path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].target_allocator
 
   - it: parses container records from a read-only host mount and excludes NKTP Collector logs
     asserts:
@@ -841,8 +841,9 @@ tests:
             logs/targetallocator: {receivers: [file_log/targetallocator], processors: [memory_limiter, resource/node, transform/targetallocator, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
             logs/operator: {receivers: [file_log/operator], processors: [memory_limiter, resource/node, transform/operator, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
             logs/(exp/otlp_watchdog): {receivers: [forward/exp/otlp_watchdog], exporters: [otlp_grpc/(exp/otlp_watchdog)]}
-            metrics: {receivers: [prometheus, prometheus/kubelet, otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+            metrics: {receivers: [prometheus, forward/rcv/kubelet_metrics, otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
             metrics/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/metrics/(exp/otlp_gateway)]}
+            metrics/(rcv/kubelet_metrics): {receivers: [prometheus/(rcv/kubelet_metrics)], exporters: [forward/rcv/kubelet_metrics]}
             traces: {receivers: [otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
             traces/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/traces/(exp/otlp_gateway)]}
       - equal:
