@@ -40,11 +40,16 @@ func TestTelemetryRedaction(t *testing.T) {
 	// The capture exporter disables queueing, so storage extensions are unused.
 	delete(config, "extensions")
 	delete(service, "extensions")
+	// Blueprint receivers add connectors and pipelines that the local receiver replaces.
+	delete(config, "connectors")
+	pipelines := object{}
 	for _, signal := range []string{"logs", "metrics", "traces"} {
 		pipeline := service["pipelines"].(object)[signal].(object)
 		pipeline["receivers"] = []string{"otlp"}
 		pipeline["exporters"] = []string{"otlp_http"}
+		pipelines[signal] = pipeline
 	}
+	service["pipelines"] = pipelines
 	// Self-telemetry routing is checked in the chart tests.
 	service["telemetry"] = object{"metrics": object{"level": "none"}}
 	exporters, received := captureExports(t)
