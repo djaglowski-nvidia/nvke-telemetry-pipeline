@@ -92,6 +92,28 @@ and cleanup. The default is 12 minutes. The command prints the run ID, generator
 outcomes and measurement reports. Queries report observations, while configured
 checks can fail a plan or complete a stage.
 
+## Generate a Markdown report
+
+The [nktp-scale-report skill](../../.agents/skills/nktp-scale-report/SKILL.md)
+lives in the repository's `.agents/skills/` directory. Use an agent with
+access to this repository, Python 3, and the JSON saved by `-report` for the
+scale plan you ran. The skill fills the tables from the query IDs and labels
+documented in its instructions. Replace the report path in the prompt below.
+Include the plan line when you have the matching plan file.
+
+```text
+Read .agents/skills/nktp-scale-report/SKILL.md and generate a Markdown report
+from /path/to/run.json.
+Use /path/to/plan.yaml as the matching plan.
+```
+
+The skill reads completed or partial reports without cluster access. By default,
+`run.json` produces `run.md`, `run-calc.py`, and `run-evidence.json` beside it.
+Supply an output path to choose the Markdown filename and location. The companion
+files use that filename's stem, or the entire filename if it has no extension.
+The skill replaces existing files only on request. Include an environment
+description, introduction, or chart version in the prompt if needed.
+
 ## Cleanup
 
 Each run removes the workloads it creates, including after failure or
