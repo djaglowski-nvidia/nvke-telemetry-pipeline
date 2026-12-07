@@ -62,11 +62,21 @@ The Collector's own metrics now name this receiver
 **ACTION REQUIRED:** The node Collector now reads NKTP's Operator and Target
 Allocator logs through `receivers.blueprint/nktp_component_logs` and sends them
 to watchdog through `logs/nktp`, instead of `logs/targetallocator` and
-`logs/operator`. The records are unchanged. Before upgrading, move overrides of
-those two pipelines to `logs/nktp`, and remove overrides of
-`file_log/targetallocator`, `file_log/operator`, `transform/targetallocator`, and
-`transform/operator`. To keep read positions in memory, set the blueprint's
-`storage` to `null`.
+`logs/operator`. The records are unchanged. Before upgrading:
+
+- Move overrides of those two pipelines to `logs/nktp`. In receiver lists you
+  replaced for them, list `blueprint/nktp_component_logs` instead of their
+  readers. In processor lists you replaced for them, remove their transforms.
+- Remove overrides of `file_log/targetallocator`, `file_log/operator`,
+  `transform/targetallocator`, and `transform/operator`. To keep read positions
+  in memory, set the blueprint's `storage` to `null`.
+- To keep custom transform statements, such as one that sets a different
+  `service.name`, define a transform processor with them and add it to the
+  processor list of `logs/nktp`. It runs after the blueprint sets
+  `service.name` and `service.instance.id`.
+- To keep reader settings the blueprint has no parameter for, such as
+  `start_at`, keep the readers, transforms, and pipelines with all of their
+  settings instead, and set `logs/nktp` to `null`.
 
 Read positions are stored under the reader's component ID, which changes, so on
 the first start after upgrading each node Collector rereads these logs and sends
