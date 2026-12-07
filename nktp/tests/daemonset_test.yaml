@@ -356,7 +356,7 @@ tests:
           value: dns:///nktp-gateway-logs-collector-headless:4317
       - equal:
           path: spec.config.service.pipelines.logs
-          value: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+          value: {receivers: [file_log, forward/rcv/host_logs, otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
 
   - it: sends operator manager logs to watchdog independently of application logs
     release:
@@ -743,11 +743,8 @@ tests:
       daemonset.otelcol.config:
         extensions: null
         receivers:
-          journald: null
+          blueprint/host_logs: null
           file_log: null
-          file_log/host-auth: null
-          file_log/host-audit: null
-          file_log/kube-api-audit: null
           prometheus: null
           otlp:
             protocols:
@@ -836,8 +833,9 @@ tests:
       - equal:
           path: spec.config.service.pipelines
           value:
-            logs: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+            logs: {receivers: [file_log, forward/rcv/host_logs, otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
             logs/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/logs/(exp/otlp_gateway)]}
+            logs/(rcv/host_logs): {receivers: [file_log/auditd/(rcv/host_logs), file_log/auth/(rcv/host_logs), journald/(rcv/host_logs), file_log/kube-api-audit/(rcv/host_logs)], exporters: [forward/rcv/host_logs]}
             logs/nktp: {receivers: [forward/rcv/nktp_component_logs], processors: [memory_limiter, resource/node, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
             logs/(rcv/nktp_component_logs): {receivers: [file_log/(rcv/nktp_component_logs)], processors: [transform/(rcv/nktp_component_logs)], exporters: [forward/rcv/nktp_component_logs]}
             logs/(exp/otlp_watchdog): {receivers: [forward/exp/otlp_watchdog], exporters: [otlp_grpc/(exp/otlp_watchdog)]}
@@ -887,7 +885,7 @@ tests:
   - it: reads new host journal entries and retries downstream failures
     asserts:
       - equal:
-          path: spec.config.receivers.journald
+          path: spec.config.receivers["journald/(rcv/host_logs)"]
           value:
             storage: file_storage/log-checkpoints
             root_path: /hostfs
@@ -912,7 +910,7 @@ tests:
       - ../../dev/values.yaml
     asserts:
       - equal:
-          path: spec.config.receivers.journald.directory
+          path: spec.config.receivers["journald/(rcv/host_logs)"].directory
           value: /run/log/journal
       - contains:
           path: spec.volumes
@@ -961,7 +959,7 @@ tests:
       - equal:
           path: spec.config.service.pipelines.logs
           value:
-            receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit]
+            receivers: [file_log, forward/rcv/host_logs, otlp]
             processors: [memory_limiter, resource/node]
             exporters: [forward/exp/otlp_gateway]
 
@@ -1011,22 +1009,22 @@ tests:
           path: spec.config.service.extensions
           value: [file_storage/log-checkpoints, health_check]
       - equal:
-          path: spec.config.receivers.journald.storage
+          path: spec.config.receivers["journald/(rcv/host_logs)"].storage
           value: file_storage/log-checkpoints
       - equal:
-          path: spec.config.receivers.journald.start_at
+          path: spec.config.receivers["journald/(rcv/host_logs)"].start_at
           value: end
       - equal:
           path: spec.config.receivers.file_log.storage
           value: file_storage/log-checkpoints
       - equal:
-          path: spec.config.receivers["file_log/host-auth"].storage
+          path: spec.config.receivers["file_log/auth/(rcv/host_logs)"].storage
           value: file_storage/log-checkpoints
       - equal:
-          path: spec.config.receivers["file_log/host-audit"].storage
+          path: spec.config.receivers["file_log/auditd/(rcv/host_logs)"].storage
           value: file_storage/log-checkpoints
       - equal:
-          path: spec.config.receivers["file_log/kube-api-audit"].storage
+          path: spec.config.receivers["file_log/kube-api-audit/(rcv/host_logs)"].storage
           value: file_storage/log-checkpoints
       - equal:
           path: spec.config.receivers["file_log/(rcv/nktp_component_logs)"].storage

@@ -1,0 +1,85 @@
+blueprints:
+  receivers:
+    host_logs:
+      version: 0.1.0
+      description: |
+        Reads the node's journal and its authentication, auditd, and Kubernetes API
+        audit log files, and sets each record's service.name and nvidia.telemetry.class
+        by source. Requires the host paths mounted under /hostfs and the SYS_CHROOT
+        capability for the host's journalctl, which NKTP's node Collector provides.
+        Use it in a logs pipeline.
+        Parameters:
+          storage (optional): the storage extension that keeps read positions across restarts. Without it, each restart starts at the end of each source and skips entries written while the Collector was down.
+          sources (optional): settings for each source, as a map from a source name to its settings. A non-empty setting replaces its default, and null stops reading the source. The sources, with their settings and defaults, are:
+            journald: root_path (/hostfs), journalctl_path (/usr/bin/journalctl), and directory (/var/log/journal, relative to root_path).
+            auth: include ([/hostfs/var/log/auth.log, /hostfs/var/log/secure]).
+            auditd: include ([/hostfs/var/log/audit/audit.log]).
+            kube-api-audit: include ([/hostfs/var/log/kubernetes/audit/audit.log]), which must match the API server's audit-log-path.
+      template: |
+        {{- $values := .values }}
+        {{- $sources := dict
+              "journald" (dict "root_path" "/hostfs" "journalctl_path" "/usr/bin/journalctl" "directory" "/var/log/journal")
+              "auth" (dict "include" (list "/hostfs/var/log/auth.log" "/hostfs/var/log/secure"))
+              "auditd" (dict "include" (list "/hostfs/var/log/audit/audit.log"))
+              "kube-api-audit" (dict "include" (list "/hostfs/var/log/kubernetes/audit/audit.log")) }}
+        {{- range $name, $settings := $values.sources }}
+        {{- $source := required (printf "host_logs: sources has no %s source. The sources are auditd, auth, journald, and kube-api-audit." $name) (index $sources $name) }}
+        {{- if eq (printf "%T" $settings) "<nil>" }}
+        {{- $_ := unset $sources $name }}
+        {{- end }}
+        {{- range $key, $value := $settings }}
+        {{- $_ := required (printf "host_logs: the %s source has no %s setting." $name $key) (index $source $key) }}
+        {{- with $value }}
+        {{- $_ := set $source $key . }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- if not $sources }}
+        {{- fail "host_logs: sources must keep at least one source. To stop reading host logs, remove blueprint/host_logs from the pipeline." }}
+        {{- end }}
+        {{- $resources := dict
+              "auth" (dict "nvidia.telemetry.class" "system.auth" "service.name" "auth")
+              "auditd" (dict "nvidia.telemetry.class" "system.audit" "service.name" "auditd")
+              "kube-api-audit" (dict "nvidia.telemetry.class" "k8s.api.audit" "service.name" "kube-apiserver") }}
+        receivers:
+          {{- range $name, $source := $sources }}
+          {{- if eq $name "journald" }}
+          journald:
+            {{- with $values.storage }}
+            storage: {{ toJson . }}
+            {{- end }}
+            root_path: {{ toJson $source.root_path }}
+            journalctl_path: {{ toJson $source.journalctl_path }}
+            directory: {{ toJson $source.directory }}
+            start_at: end
+            priority: info
+            retry_on_failure: {enabled: true, max_elapsed_time: 0}
+            operators:
+              - id: identify-journal-producer
+                type: add
+                field: resource["service.name"]
+                value: journald
+              - id: classify-host-auth
+                type: add
+                if: 'body.SYSLOG_IDENTIFIER == "sshd" || body.SYSLOG_IDENTIFIER == "sudo"'
+                field: resource["nvidia.telemetry.class"]
+                value: system.auth
+          {{- else }}
+          file_log/{{ $name }}:
+            {{- with $values.storage }}
+            storage: {{ toJson . }}
+            {{- end }}
+            include: {{ toJson $source.include }}
+            start_at: end
+            include_file_path: true
+            retry_on_failure: {enabled: true, max_elapsed_time: 0}
+            resource: {{ toJson (index $resources $name) }}
+          {{- end }}
+          {{- end }}
+        pipelines:
+          logs:
+            receivers:
+              {{- range $name, $_ := $sources }}
+              - {{ if eq $name "journald" }}journald{{ else }}file_log/{{ $name }}{{ end }}
+              {{- end }}
+            exporters: [{{ .forward }}]

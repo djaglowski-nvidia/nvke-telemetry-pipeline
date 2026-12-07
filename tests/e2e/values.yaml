@@ -128,8 +128,10 @@ daemonset:
   otelcol:
     config:
       receivers:
-        journald:
-          directory: /run/log/journal
+        blueprint/host_logs:
+          sources:
+            journald:
+              directory: /run/log/journal
 
 cluster_events:
   kubernetes:

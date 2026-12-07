@@ -9,7 +9,7 @@ tests:
     template: templates/daemonset.yaml
     asserts:
       - equal:
-          path: spec.config.receivers["file_log/host-auth"]
+          path: spec.config.receivers["file_log/auth/(rcv/host_logs)"]
           value:
             storage: file_storage/log-checkpoints
             include: [/hostfs/var/log/auth.log, /hostfs/var/log/secure]
@@ -24,7 +24,7 @@ tests:
     template: templates/daemonset.yaml
     asserts:
       - equal:
-          path: spec.config.receivers["file_log/host-audit"]
+          path: spec.config.receivers["file_log/auditd/(rcv/host_logs)"]
           value:
             storage: file_storage/log-checkpoints
             include: [/hostfs/var/log/audit/audit.log]
@@ -35,13 +35,13 @@ tests:
               nvidia.telemetry.class: system.audit
               service.name: auditd
       - notExists:
-          path: spec.config.receivers["journald/host-auth"]
+          path: spec.config.receivers["journald/host-auth/(rcv/host_logs)"]
 
   - it: collects API audit files without parsing or relabeling their body
     template: templates/daemonset.yaml
     asserts:
       - equal:
-          path: spec.config.receivers["file_log/kube-api-audit"]
+          path: spec.config.receivers["file_log/kube-api-audit/(rcv/host_logs)"]
           value:
             storage: file_storage/log-checkpoints
             include: [/hostfs/var/log/kubernetes/audit/audit.log]
@@ -63,20 +63,20 @@ tests:
   - it: accepts site audit paths while retaining each source class
     template: templates/daemonset.yaml
     set:
-      daemonset.otelcol.config.receivers.file_log/host-audit.include: [/hostfs/var/log/site-audit/audit.log]
-      daemonset.otelcol.config.receivers.file_log/kube-api-audit.include: [/hostfs/var/log/site-kube-api-audit/audit.log]
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources.auditd.include: [/hostfs/var/log/site-audit/audit.log]
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources.kube-api-audit.include: [/hostfs/var/log/site-kube-api-audit/audit.log]
     asserts:
       - equal:
-          path: spec.config.receivers["file_log/host-audit"].include
+          path: spec.config.receivers["file_log/auditd/(rcv/host_logs)"].include
           value: [/hostfs/var/log/site-audit/audit.log]
       - equal:
-          path: spec.config.receivers["file_log/host-audit"].resource
+          path: spec.config.receivers["file_log/auditd/(rcv/host_logs)"].resource
           value: {nvidia.telemetry.class: system.audit, service.name: auditd}
       - equal:
-          path: spec.config.receivers["file_log/kube-api-audit"].include
+          path: spec.config.receivers["file_log/kube-api-audit/(rcv/host_logs)"].include
           value: [/hostfs/var/log/site-kube-api-audit/audit.log]
       - equal:
-          path: spec.config.receivers["file_log/kube-api-audit"].resource
+          path: spec.config.receivers["file_log/kube-api-audit/(rcv/host_logs)"].resource
           value: {nvidia.telemetry.class: k8s.api.audit, service.name: kube-apiserver}
 
   - it: forwards classified sources through redaction and the existing logs gateway
@@ -85,9 +85,14 @@ tests:
       - equal:
           path: spec.config.service.pipelines.logs
           value:
-            receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit]
+            receivers: [file_log, forward/rcv/host_logs, otlp]
             processors: [memory_limiter, resource/node]
             exporters: [forward/exp/otlp_gateway]
+      - equal:
+          path: spec.config.service.pipelines["logs/(rcv/host_logs)"]
+          value:
+            receivers: [file_log/auditd/(rcv/host_logs), file_log/auth/(rcv/host_logs), journald/(rcv/host_logs), file_log/kube-api-audit/(rcv/host_logs)]
+            exporters: [forward/rcv/host_logs]
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_gateway)"]
           value:

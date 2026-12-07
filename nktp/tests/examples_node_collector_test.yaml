@@ -78,12 +78,12 @@ tests:
       - notExists:
           path: spec.config.receivers["file_log"].storage
       - notExists:
-          path: spec.config.receivers["file_log/host-auth"].storage
+          path: spec.config.receivers["file_log/auth/(rcv/host_logs)"].storage
       - notExists:
-          path: spec.config.receivers["file_log/host-audit"].storage
+          path: spec.config.receivers["file_log/auditd/(rcv/host_logs)"].storage
       - notExists:
-          path: spec.config.receivers["file_log/kube-api-audit"].storage
+          path: spec.config.receivers["file_log/kube-api-audit/(rcv/host_logs)"].storage
       - notExists:
           path: spec.config.receivers["file_log/(rcv/nktp_component_logs)"].storage
       - notExists:
-          path: spec.config.receivers["journald"].storage
+          path: spec.config.receivers["journald/(rcv/host_logs)"].storage
