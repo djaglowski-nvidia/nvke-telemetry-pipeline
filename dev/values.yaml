@@ -1,3 +1,20 @@
+global:
+  clusterName: local-kind
+
+# Leave room for Collectors and allocators on a small local Kind node.
+kube-state-metrics:
+  kubernetes:
+    resources:
+      requests:
+        cpu: 25m
+
+nodeless_metrics:
+  kubernetes:
+    targetAllocator:
+      resources:
+        requests:
+          cpu: 25m
+
 # Kind stores its journal in /run. Helm replaces volume lists in full.
 watchdog:
   kubernetes:

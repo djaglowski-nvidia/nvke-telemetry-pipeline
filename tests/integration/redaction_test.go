@@ -80,14 +80,6 @@ func TestTelemetryRedaction(t *testing.T) {
 
 func renderedCollector(ctx context.Context, t *testing.T) (string, object) {
 	t.Helper()
-	if _, err := exec.LookPath("docker"); err != nil {
-		collectorUnavailable(t, "redaction integration test requires Docker")
-	}
-	dockerCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if output, err := exec.CommandContext(dockerCtx, "docker", "info", "--format", "{{.ServerVersion}}").CombinedOutput(); err != nil {
-		collectorUnavailable(t, "Docker is unavailable: %s", output)
-	}
 	var collector struct {
 		Spec struct {
 			Image          string
@@ -99,12 +91,7 @@ func renderedCollector(ctx context.Context, t *testing.T) (string, object) {
 	}
 	rendered := command(t, "helm", "template", "redaction", "../../nktp", "--show-only", "templates/watchdog.yaml")
 	require.NoError(t, yaml.Unmarshal(rendered, &collector))
-	inspectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if err := exec.CommandContext(inspectCtx, "docker", "image", "inspect", collector.Spec.Image).Run(); err != nil {
-		require.NoError(t, inspectCtx.Err(), "inspecting Collector image %q", collector.Spec.Image)
-		collectorUnavailable(t, "Collector image unavailable. Run docker pull %s before this test", collector.Spec.Image)
-	}
+	requireCollectorImage(ctx, t, collector.Spec.Image)
 	// Each workload repeats these rules in its native defaults.
 	reference := collector.Spec.Config["processors"].(object)
 	t.Run("watchdog-sidecar", func(t *testing.T) {
@@ -148,6 +135,25 @@ func renderedCollector(ctx context.Context, t *testing.T) (string, object) {
 		})
 	}
 	return collector.Spec.Image, collector.Spec.Config
+}
+
+// requireCollectorImage ensures the chart image can run in local integration tests.
+func requireCollectorImage(ctx context.Context, t *testing.T, image string) {
+	t.Helper()
+	if _, err := exec.LookPath("docker"); err != nil {
+		collectorUnavailable(t, "Collector integration tests require Docker")
+	}
+	dockerCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if output, err := exec.CommandContext(dockerCtx, "docker", "info", "--format", "{{.ServerVersion}}").CombinedOutput(); err != nil {
+		collectorUnavailable(t, "Docker is unavailable: %s", output)
+	}
+	inspectCtx, cancelInspect := context.WithTimeout(ctx, 10*time.Second)
+	defer cancelInspect()
+	if err := exec.CommandContext(inspectCtx, "docker", "image", "inspect", image).Run(); err != nil {
+		require.NoError(t, inspectCtx.Err(), "inspecting Collector image %q", image)
+		collectorUnavailable(t, "Collector image unavailable. Run docker pull %s before this test", image)
+	}
 }
 
 func collectorUnavailable(t *testing.T, format string, args ...any) {
@@ -218,13 +224,20 @@ func metadataFixture(t *testing.T, signal string) (object, object) {
 func captureExports(t *testing.T) (object, <-chan object) {
 	t.Helper()
 	received := make(chan object, 8)
+	done := t.Context().Done()
 	sink := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload object
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		received <- payload
+		select {
+		case received <- payload:
+		case <-r.Context().Done():
+			return
+		case <-done:
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{}"))
 	}))

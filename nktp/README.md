@@ -305,6 +305,7 @@ helm upgrade "$NKTP_RELEASE" nvidia/nktp --version "$NKTP_VERSION" \
 | metrics-server | `metrics-server` | Deployment, off by default | Serves the resource metrics API that the autoscalers read. |
 | blackbox-exporter | `blackbox-exporter` | Deployment, off by default | Probes HTTP, TCP, DNS, gRPC and ICMP endpoints for Probe resources. |
 | LGTM | `otel-lgtm` | Deployment | Development backend with Grafana, Prometheus, Loki and Tempo. Evaluation only. |
+| Dependency inventory Collector | `otel-lgtm.dependencyInventory.config` | Deployment | Runs when `otel-lgtm.enabled` is true. Uses a dedicated service account with read-only Kubernetes API access to report dependency installation and availability to the bundled Grafana dashboard. |
 
 The node collectors, the large-target and nodeless pools, and the event reader send each
 signal to its gateway over OTLP/gRPC with mutual TLS, and the gateways export to

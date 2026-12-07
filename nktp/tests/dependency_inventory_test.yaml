@@ -1,0 +1,93 @@
+suite: dependency inventory
+release:
+  name: nktp
+  namespace: telemetry
+templates:
+  - templates/dependency-inventory.yaml
+tests:
+  - it: grants read-only inventory access without access to credentials or Pod contents
+    template: templates/dependency-inventory.yaml
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [apiextensions.k8s.io]
+              resources: [customresourcedefinitions]
+              resourceNames:
+                - servicemonitors.monitoring.coreos.com
+                - podmonitors.monitoring.coreos.com
+                - probes.monitoring.coreos.com
+                - scrapeconfigs.monitoring.coreos.com
+                - opentelemetrycollectors.opentelemetry.io
+                - instrumentations.opentelemetry.io
+                - targetallocators.opentelemetry.io
+              verbs: [get]
+            - apiGroups: [apiregistration.k8s.io]
+              resources: [apiservices]
+              resourceNames: [v1beta1.metrics.k8s.io]
+              verbs: [get]
+            - apiGroups: [apps]
+              resources: [deployments, daemonsets]
+              verbs: [list]
+            - apiGroups: [monitoring.coreos.com]
+              resources: [servicemonitors, podmonitors, probes, scrapeconfigs]
+              verbs: [list]
+
+  - it: omits inventory collection and permissions when bundled LGTM is disabled
+    set:
+      otel-lgtm.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: grants inventory permissions to the dedicated service account
+    documentSelector:
+      path: kind
+      value: ClusterRoleBinding
+    asserts:
+      - equal:
+          path: roleRef.name
+          value: nktp-dependency-inventory-telemetry
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: nktp-dependency-inventory
+              namespace: telemetry
+
+  - it: runs one inventory Collector with the configured cluster name
+    set:
+      global.clusterName: local-kind
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: nktp-dependency-inventory
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: K8S_CLUSTER_NAME
+            value: local-kind
+
+  - it: authenticates the API checks with the mounted token and trusted cluster CA
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - matchRegex:
+          path: data["collector.yaml"]
+          pattern: 'filename: /var/run/secrets/kubernetes.io/serviceaccount/token'
+      - matchRegex:
+          path: data["collector.yaml"]
+          pattern: 'ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt'
+      - matchRegex:
+          path: data["collector.yaml"]
+          pattern: 'endpoint: lgtm:4317'

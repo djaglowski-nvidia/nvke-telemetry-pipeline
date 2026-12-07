@@ -41,6 +41,8 @@ tests:
                 - configMap:
                     name: lgtm-dashboard-nktp-daemonset
                 - configMap:
+                    name: lgtm-dashboard-nktp-dependencies
+                - configMap:
                     name: lgtm-dashboard-nktp-gateway-logs
                 - configMap:
                     name: lgtm-dashboard-nktp-gateway-metrics
@@ -1763,3 +1765,18 @@ tests:
       - notMatchRegex:
           path: data["nktp-gateway-traces.json"]
           pattern: 'opentelemetry_allocator|kube_state_metrics'
+
+  - it: provisions the dependency overview with installation and availability checks
+    documentSelector:
+      path: metadata.name
+      value: lgtm-dashboard-nktp-dependencies
+    asserts:
+      - matchRegex:
+          path: data["nktp-dependencies.json"]
+          pattern: '"uid": "nktp-dependencies"'
+      - matchRegex:
+          path: data["nktp-dependencies.json"]
+          pattern: 'Resource metrics API availability'
+      - matchRegex:
+          path: data["nktp-dependencies.json"]
+          pattern: 'nktp_dependency_http_status'

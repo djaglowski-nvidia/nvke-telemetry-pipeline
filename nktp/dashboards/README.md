@@ -29,6 +29,7 @@ sidecar (`job="nktp-<name>-sidecar"`), never both.
 
 | File | Title | Description |
 | --- | --- | --- |
+| `default/nktp-dependencies.json` | NKTP Dependencies | Cluster-wide installation inventory for monitoring and OpenTelemetry CRDs, monitor resources, the resource metrics API, KSM, the Operator, exporters, and cert-manager. Includes API availability and optional workload readiness. |
 | `default/nktp-health.json` | NKTP Health | Workload readiness, pipeline faults, queue pressure, diagnostic logs, and internal traces across all Collectors, with a separate row for the sidecars. |
 | `default/nktp-daemonset.json` | NKTP DaemonSet | Node collector pipeline for all three signals per node, its Target Allocator, resources, and sidecar. |
 | `default/nktp-watchdog.json` | NKTP Watchdog | Watchdog pipeline, its Target Allocator and the Operator scrape, resources, and sidecar. |
@@ -49,3 +50,48 @@ sidecar (`job="nktp-<name>-sidecar"`), never both.
 | `examples/etcd-reference.json` | Reference - etcd | etcd health, RPCs, storage, memory, and network traffic. Requires a Prometheus datasource that scrapes etcd; the cluster filter uses `k8s_cluster_name` when available. |
 | `examples/kubernetes-health-reference.json` | Reference - Kubernetes Health | Cluster, control-plane, node, pod, and workload health. Requires `k8s_cluster_name`. |
 | `examples/nvsentinel-latency-errors-reference.json` | Reference - NVSentinel Latency and Errors | NVSentinel latency, errors, deployment health, GPU health, node draining, MongoDB, and fault quarantine. Requires `k8s_cluster_name`. See https://github.com/NVIDIA/NVSentinel. |
+
+## Dependency inventory
+
+**NKTP Dependencies** is provisioned in bundled LGTM. A dedicated Collector
+queries the Kubernetes API directly and sends the results to LGTM, so
+installation status is available even when kube-state-metrics is unavailable.
+The inventory Collector and its permissions are installed with bundled LGTM.
+Select the cluster you want to inspect.
+
+Presence and health are separate. CRD panels report whether the definition
+exists; resource panels report whether at least one object exists cluster-wide,
+not how many there are or whether a Collector scrapes them. The resource metrics
+API panels check APIService registration and its `Available` condition, including
+providers managed outside NKTP. KSM readiness shows individual central workloads
+and the node-local DaemonSet rather than treating one healthy shard as a complete
+installation.
+
+Workload installation checks use these labels, regardless of namespace or Helm
+release:
+
+| Component | Selector |
+| --- | --- |
+| OpenTelemetry Operator | `app.kubernetes.io/name=opentelemetry-operator` |
+| NKTP KSM | `app.kubernetes.io/component=kube-state-metrics` |
+| External KSM | `app.kubernetes.io/name=kube-state-metrics` |
+| Node Exporter | `app.kubernetes.io/name=node-exporter` or `app.kubernetes.io/name=prometheus-node-exporter` |
+| Blackbox Exporter | `app.kubernetes.io/name=blackbox-exporter` or `app.kubernetes.io/name=prometheus-blackbox-exporter` |
+| cert-manager | `app.kubernetes.io/name=cert-manager` |
+
+For installations with different labels, edit the URL-encoded `labelSelector` in
+`otel-lgtm.dependencyInventory.config.receivers.http_check/dependencies.targets`
+and the matching dashboard query URL. **Absent** for a workload means no object matches its
+configured selector. Optional readiness panels use workload-name patterns,
+which can also be edited for nonstandard installations.
+
+Only a successful inventory response or an HTTP 404 establishes presence or
+absence. A valid empty list shows **Absent**. Malformed list responses, transport
+failures, permission errors, server errors, missing telemetry, and stale checks
+show **Unknown**. Body validation is accepted
+only when its timestamp matches the current HTTP check; an older successful check
+cannot hide a failed one. The dashboard shows current state using instant queries;
+the time picker does not turn the stat panels into historical inventory.
+
+The inventory Collector uses its own service account with read-only access to
+workload and monitoring resources. List requests fetch at most one matching object.

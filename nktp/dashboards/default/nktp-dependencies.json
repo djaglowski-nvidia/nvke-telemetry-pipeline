@@ -1,0 +1,1296 @@
+{
+  "uid": "nktp-dependencies",
+  "title": "NKTP Dependencies",
+  "description": "Cluster-wide dependency installation inventory. Present and Absent come from fresh Kubernetes API responses, independent of KSM. Missing checks, responses older than 90 seconds, and API errors are Unknown. Workloads are found by the documented labels; configure selectors for installations using different labels. Optional readiness comes from KSM. Set distinct global.clusterName values when multiple clusters share a datasource.",
+  "tags": [
+    "nktp",
+    "dependencies",
+    "opentelemetry"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "links": [
+    {
+      "title": "NKTP Health",
+      "type": "link",
+      "url": "/d/nktp-health",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {
+          "text": "prometheus",
+          "value": "prometheus"
+        }
+      },
+      {
+        "name": "cluster",
+        "label": "Cluster",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": "label_values(nktp_dependency_http_status{job=\"nktp-dependencies\"}, k8s_cluster_name)",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Monitoring discovery",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "servicemonitors CRD",
+      "description": "Cluster-wide CRD object presence. This does not imply that resources exist or targets are being scraped. Only a fresh HTTP 404 means Absent; permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/servicemonitors.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/servicemonitors.monitoring.coreos.com\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/servicemonitors.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/servicemonitors.monitoring.coreos.com\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/servicemonitors.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/servicemonitors.monitoring.coreos.com\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "podmonitors CRD",
+      "description": "Cluster-wide CRD object presence. This does not imply that resources exist or targets are being scraped. Only a fresh HTTP 404 means Absent; permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/podmonitors.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/podmonitors.monitoring.coreos.com\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/podmonitors.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/podmonitors.monitoring.coreos.com\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/podmonitors.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/podmonitors.monitoring.coreos.com\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "probes CRD",
+      "description": "Cluster-wide CRD object presence. This does not imply that resources exist or targets are being scraped. Only a fresh HTTP 404 means Absent; permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/probes.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/probes.monitoring.coreos.com\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/probes.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/probes.monitoring.coreos.com\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/probes.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/probes.monitoring.coreos.com\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "scrapeconfigs CRD",
+      "description": "Cluster-wide CRD object presence. This does not imply that resources exist or targets are being scraped. Only a fresh HTTP 404 means Absent; permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/scrapeconfigs.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/scrapeconfigs.monitoring.coreos.com\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/scrapeconfigs.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/scrapeconfigs.monitoring.coreos.com\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/scrapeconfigs.monitoring.coreos.com\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/scrapeconfigs.monitoring.coreos.com\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "servicemonitors resources",
+      "description": "Whether at least one resource exists across the cluster. The request is limited to one object to keep inventory inexpensive; this is not a resource count or scrape-health check.",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/servicemonitors?limit=1\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "podmonitors resources",
+      "description": "Whether at least one resource exists across the cluster. The request is limited to one object to keep inventory inexpensive; this is not a resource count or scrape-health check.",
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/podmonitors?limit=1\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "probes resources",
+      "description": "Whether at least one resource exists across the cluster. The request is limited to one object to keep inventory inexpensive; this is not a resource count or scrape-health check.",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1/probes?limit=1\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "scrapeconfigs resources",
+      "description": "Whether at least one resource exists across the cluster. The request is limited to one object to keep inventory inexpensive; this is not a resource count or scrape-health check.",
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/monitoring.coreos.com/v1alpha1/scrapeconfigs?limit=1\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "OpenTelemetry and certificates",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "OpenTelemetry Operator",
+      "description": "At least one deployments object exists cluster-wide with app.kubernetes.io/name=opentelemetry-operator. External installations with this label are included. Nonstandard labels require editing this selector under otel-lgtm.dependencyInventory.config.receivers.http_check/dependencies. Presence is independent of readiness.",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dopentelemetry-operator\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "cert-manager",
+      "description": "At least one deployments object exists cluster-wide with app.kubernetes.io/name=cert-manager. External installations with this label are included. Nonstandard labels require editing this selector under otel-lgtm.dependencyInventory.config.receivers.http_check/dependencies. Presence is independent of readiness.",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dcert-manager\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "opentelemetrycollectors CRD",
+      "description": "Cluster-wide CRD object presence. This does not imply that resources exist or targets are being scraped. Only a fresh HTTP 404 means Absent; permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/opentelemetrycollectors.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/opentelemetrycollectors.opentelemetry.io\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/opentelemetrycollectors.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/opentelemetrycollectors.opentelemetry.io\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/opentelemetrycollectors.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/opentelemetrycollectors.opentelemetry.io\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "instrumentations CRD",
+      "description": "Supports optional application auto-instrumentation through Instrumentation resources. Only a fresh HTTP 404 means Absent. Permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/instrumentations.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/instrumentations.opentelemetry.io\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/instrumentations.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/instrumentations.opentelemetry.io\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/instrumentations.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/instrumentations.opentelemetry.io\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "targetallocators CRD",
+      "description": "Cluster-wide CRD object presence. This does not imply that resources exist or targets are being scraped. Only a fresh HTTP 404 means Absent; permission, transport and server errors are Unknown.",
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/targetallocators.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/targetallocators.opentelemetry.io\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/targetallocators.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/targetallocators.opentelemetry.io\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/targetallocators.opentelemetry.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiextensions.k8s.io/v1/customresourcedefinitions/targetallocators.opentelemetry.io\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "Resource metrics API",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Resource metrics API",
+      "description": "Presence of v1beta1.metrics.k8s.io APIService, including providers installed outside NKTP. NKTP does not install metrics-server by default.",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) < 90)) == bool 200) and (((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) < 90)) == 200) or ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) < 90)) == 404))) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Resource metrics API availability",
+      "description": "Available condition reported by the APIService. Registration and availability are separate checks. A registered APIService need not have healthy backends.",
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Unavailable",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Available",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apiregistration.k8s.io/v1/apiservices/v1beta1.metrics.k8s.io\"}) < 90)) == 404)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "Metrics sources and exporters",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "kube-state-metrics",
+      "description": "At least one KSM Deployment or DaemonSet exists cluster-wide, selected by app.kubernetes.io/component=kube-state-metrics (NKTP) or app.kubernetes.io/name=kube-state-metrics (external). All NKTP central groups and the node-local DaemonSet need separate readiness checks. Custom labels require editing the HTTP check selectors in otel-lgtm.dependencyInventory.config.",
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 1) or ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 1) or ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 1) or ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 1) or (((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 0) and ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 0) and ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fcomponent%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 0) and ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dkube-state-metrics\"}) < 90)) == 404)) or vector(-1)) == 0)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Node Exporter",
+      "description": "At least one daemonsets object exists cluster-wide with app.kubernetes.io/name=node-exporter (bundled alias) or app.kubernetes.io/name=prometheus-node-exporter (external chart default). Presence is independent of readiness. Custom labels require updating the HTTP selectors and dashboard URLs.",
+      "gridPos": {
+        "x": 8,
+        "y": 29,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) < 90)) == 404)) or vector(-1)) == 1) or ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) < 90)) == 404)) or vector(-1)) == 1) or (((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dnode-exporter\"}) < 90)) == 404)) or vector(-1)) == 0) and ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/daemonsets?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-node-exporter\"}) < 90)) == 404)) or vector(-1)) == 0)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Blackbox Exporter",
+      "description": "At least one deployments object exists cluster-wide with app.kubernetes.io/name=blackbox-exporter (bundled alias) or app.kubernetes.io/name=prometheus-blackbox-exporter (external chart default). Presence is independent of readiness. Custom labels require updating the HTTP selectors and dashboard URLs.",
+      "gridPos": {
+        "x": 16,
+        "y": 29,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Unknown",
+                  "color": "gray"
+                },
+                "0": {
+                  "text": "Absent",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Present",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "(((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) < 90)) == 404)) or vector(-1)) == 1) or ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) < 90)) == 404)) or vector(-1)) == 1) or (((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dblackbox-exporter\"}) < 90)) == 404)) or vector(-1)) == 0) and ((max(((nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (timestamp(nktp_dependency_match_passed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) < 90)) == 200)) or ((nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (timestamp(nktp_dependency_match_failed{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) == on(job, instance, http_url) group_left timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}))) and on(job, instance, http_url) ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) < 90)) == 200))) or max(0 * ((nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"} and (time() - timestamp(nktp_dependency_http_status{job=\"nktp-dependencies\",k8s_cluster_name=\"$cluster\",http_url=\"https://kubernetes.default.svc/apis/apps/v1/deployments?limit=1&labelSelector=app.kubernetes.io%2Fname%3Dprometheus-blackbox-exporter\"}) < 90)) == 404)) or vector(-1)) == 0)) or vector(-1))",
+          "instant": true,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "row",
+      "title": "Workload readiness",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "title": "Deployments readiness",
+      "type": "bargauge",
+      "description": "Optional KSM readiness, separate from installation. Every matching workload is shown, including KSM partitions. Names are heuristics; customize the query for nonstandard names. Missing KSM telemetry is Unknown. Zero desired replicas has no readiness ratio.",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "noValue": "Unknown",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (namespace, deployment) (kube_deployment_status_replicas_ready{k8s_cluster_name=\"$cluster\",deployment=~\".*(ksm|kube-state-metrics|operator|cert-manager|blackbox|metrics-server).*\"} / kube_deployment_spec_replicas{k8s_cluster_name=\"$cluster\",deployment=~\".*(ksm|kube-state-metrics|operator|cert-manager|blackbox|metrics-server).*\"} and (kube_deployment_spec_replicas{k8s_cluster_name=\"$cluster\",deployment=~\".*(ksm|kube-state-metrics|operator|cert-manager|blackbox|metrics-server).*\"} > 0))",
+          "legendFormat": "{{namespace}} / {{deployment}}",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 21,
+      "title": "DaemonSets readiness",
+      "type": "bargauge",
+      "description": "Optional KSM readiness, separate from installation. Every matching workload is shown, including KSM partitions. Names are heuristics; customize the query for nonstandard names. Missing KSM telemetry is Unknown. Zero desired replicas has no readiness ratio.",
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "noValue": "Unknown",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (namespace, daemonset) (kube_daemonset_status_number_ready{k8s_cluster_name=\"$cluster\",daemonset=~\".*(ksm|kube-state-metrics|node-exporter).*\"} / kube_daemonset_status_desired_number_scheduled{k8s_cluster_name=\"$cluster\",daemonset=~\".*(ksm|kube-state-metrics|node-exporter).*\"} and (kube_daemonset_status_desired_number_scheduled{k8s_cluster_name=\"$cluster\",daemonset=~\".*(ksm|kube-state-metrics|node-exporter).*\"} > 0))",
+          "legendFormat": "{{namespace}} / {{daemonset}}",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true
+      }
+    }
+  ]
+}
