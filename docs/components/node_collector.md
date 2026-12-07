@@ -76,9 +76,9 @@ names reach the logs gateway alongside the classification.
 The collector's own metrics, logs and traces go through its
 [sidecar](../architecture/self_telemetry.md) to watchdog.
 Target Allocator telemetry is sent to watchdog.
-Each collector also reads Target Allocator stdout and stderr logs on its node
-in the release namespace and sends them to watchdog through `logs/targetallocator`.
-Operator manager container logs go to watchdog through `logs/operator`.
+Each collector also reads Target Allocator stdout and stderr logs and Operator
+manager container logs on its node in the release namespace, and sends them to
+watchdog through `logs/nktp`.
 
 ## Configuration
 

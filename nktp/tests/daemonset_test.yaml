@@ -315,10 +315,12 @@ tests:
       otel-lgtm.enabled: false
     asserts:
       - equal:
-          path: spec.config.receivers["file_log/targetallocator"]
+          path: spec.config.receivers["file_log/(rcv/nktp_component_logs)"]
           value:
             storage: file_storage/log-checkpoints
-            include: ["/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log"]
+            include:
+              - "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"
+              - "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log"
             start_at: beginning
             include_file_path: true
             retry_on_failure: {enabled: true, max_elapsed_time: 0}
@@ -327,10 +329,16 @@ tests:
           path: spec.config.receivers.file_log.exclude
           content: "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log"
       - equal:
-          path: spec.config.service.pipelines["logs/targetallocator"]
+          path: spec.config.service.pipelines["logs/(rcv/nktp_component_logs)"]
           value:
-            receivers: [file_log/targetallocator]
-            processors: [memory_limiter, resource/node, transform/targetallocator, redaction/basic_v1]
+            receivers: [file_log/(rcv/nktp_component_logs)]
+            processors: [transform/(rcv/nktp_component_logs)]
+            exporters: [forward/rcv/nktp_component_logs]
+      - equal:
+          path: spec.config.service.pipelines["logs/nktp"]
+          value:
+            receivers: [forward/rcv/nktp_component_logs]
+            processors: [memory_limiter, resource/node, redaction/basic_v1]
             exporters: [forward/exp/otlp_watchdog]
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_watchdog)"]
@@ -359,30 +367,23 @@ tests:
       - equal:
           path: metadata.namespace
           value: telemetry
-      - equal:
-          path: spec.config.receivers["file_log/operator"]
-          value:
-            storage: file_storage/log-checkpoints
-            include: ["/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"]
-            start_at: beginning
-            include_file_path: true
-            retry_on_failure: {enabled: true, max_elapsed_time: 0}
-            operators: [{type: container}]
+      - contains:
+          path: spec.config.receivers["file_log/(rcv/nktp_component_logs)"].include
+          content: "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"
       - contains:
           path: spec.config.receivers.file_log.exclude
           content: "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"
+      - contains:
+          path: spec.config.processors["transform/(rcv/nktp_component_logs)"].log_statements[0].statements
+          content: set(attributes["service.name"], "nktp-operator") where IsMatch(attributes["k8s.pod.name"], "^nktp-operator-")
+      - contains:
+          path: spec.config.processors["transform/(rcv/nktp_component_logs)"].log_statements[0].statements
+          content: set(attributes["service.instance.id"], attributes["k8s.pod.name"])
       - equal:
-          path: spec.config.processors["transform/operator"].log_statements
+          path: spec.config.service.pipelines["logs/nktp"]
           value:
-            - context: resource
-              statements:
-                - set(attributes["service.name"], "nktp-operator")
-                - set(attributes["service.instance.id"], attributes["k8s.pod.name"])
-      - equal:
-          path: spec.config.service.pipelines["logs/operator"]
-          value:
-            receivers: [file_log/operator]
-            processors: [memory_limiter, resource/node, transform/operator, redaction/basic_v1]
+            receivers: [forward/rcv/nktp_component_logs]
+            processors: [memory_limiter, resource/node, redaction/basic_v1]
             exporters: [forward/exp/otlp_watchdog]
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_watchdog)"]
@@ -762,8 +763,7 @@ tests:
           telemetry: null
           pipelines:
             logs: null
-            logs/targetallocator: null
-            logs/operator: null
+            logs/nktp: null
             metrics: null
             traces: null
             traces/custom: {receivers: [otlp], exporters: [debug]}
@@ -838,8 +838,8 @@ tests:
           value:
             logs: {receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
             logs/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/logs/(exp/otlp_gateway)]}
-            logs/targetallocator: {receivers: [file_log/targetallocator], processors: [memory_limiter, resource/node, transform/targetallocator, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
-            logs/operator: {receivers: [file_log/operator], processors: [memory_limiter, resource/node, transform/operator, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
+            logs/nktp: {receivers: [forward/rcv/nktp_component_logs], processors: [memory_limiter, resource/node, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
+            logs/(rcv/nktp_component_logs): {receivers: [file_log/(rcv/nktp_component_logs)], processors: [transform/(rcv/nktp_component_logs)], exporters: [forward/rcv/nktp_component_logs]}
             logs/(exp/otlp_watchdog): {receivers: [forward/exp/otlp_watchdog], exporters: [otlp_grpc/(exp/otlp_watchdog)]}
             metrics: {receivers: [prometheus, forward/rcv/kubelet_metrics, otlp], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
             metrics/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/metrics/(exp/otlp_gateway)]}
@@ -1029,10 +1029,7 @@ tests:
           path: spec.config.receivers["file_log/kube-api-audit"].storage
           value: file_storage/log-checkpoints
       - equal:
-          path: spec.config.receivers["file_log/targetallocator"].storage
-          value: file_storage/log-checkpoints
-      - equal:
-          path: spec.config.receivers["file_log/operator"].storage
+          path: spec.config.receivers["file_log/(rcv/nktp_component_logs)"].storage
           value: file_storage/log-checkpoints
       - equal:
           path: spec.securityContext.runAsUser

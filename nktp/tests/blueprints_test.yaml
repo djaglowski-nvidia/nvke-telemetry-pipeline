@@ -137,6 +137,7 @@ tests:
             forward/exp/otlp_gateway: {}
             forward/exp/otlp_watchdog: {}
             forward/rcv/kubelet_metrics: {}
+            forward/rcv/nktp_component_logs: {}
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_watchdog)"]
           value:

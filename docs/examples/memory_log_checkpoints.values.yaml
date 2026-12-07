@@ -88,9 +88,7 @@ daemonset:
           storage: null
         file_log/kube-api-audit:
           storage: null
-        file_log/targetallocator:
-          storage: null
-        file_log/operator:
+        blueprint/nktp_component_logs:
           storage: null
         journald:
           storage: null

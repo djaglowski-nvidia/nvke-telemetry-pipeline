@@ -84,8 +84,6 @@ tests:
       - notExists:
           path: spec.config.receivers["file_log/kube-api-audit"].storage
       - notExists:
-          path: spec.config.receivers["file_log/targetallocator"].storage
-      - notExists:
-          path: spec.config.receivers["file_log/operator"].storage
+          path: spec.config.receivers["file_log/(rcv/nktp_component_logs)"].storage
       - notExists:
           path: spec.config.receivers["journald"].storage

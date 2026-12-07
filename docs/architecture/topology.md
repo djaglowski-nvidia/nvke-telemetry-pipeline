@@ -103,9 +103,9 @@ which use plaintext OTLP/gRPC on port 4320:
   them there. See [Self-telemetry sidecars](self_telemetry.md).
 - Every Target Allocator pushes its metrics to `nktp-watchdog-collector:4320`.
 - The node collector reads Target Allocator and Operator container logs on its
-  node and sends them there through its `logs/targetallocator` and
-  `logs/operator` pipelines. Its pod-log reader skips these files and the NKTP
-  Collectors' own pod logs, so they are not also sent through the logs gateway.
+  node and sends them there through its `logs/nktp` pipeline. Its pod-log reader
+  skips these files and the NKTP Collectors' own pod logs, so they are not also
+  sent through the logs gateway.
 - The watchdog scrapes the Operator's metrics endpoint itself.
 
 The watchdog forwards what it receives directly to the backend. Its own
