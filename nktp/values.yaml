@@ -382,6 +382,47 @@ blueprints:
           metrics:
             receivers: [prometheus]
             exporters: [{{ .forward }}]
+    nktp_component_logs:
+      version: 0.1.0
+      description: |
+        Reads the logs of NKTP's Operator and Target Allocators on the node and sets
+        each record's service.name and service.instance.id from its Pod. Requires the
+        /var/log/pods mount and the POD_NAMESPACE environment variable.
+        Use it in a logs pipeline.
+        Parameters:
+          storage (optional): the storage extension that keeps read positions across restarts. Without it, each restart rereads the logs from the start.
+      template: |
+        receivers:
+          file_log:
+            {{- with .values.storage }}
+            storage: {{ toJson . }}
+            {{- end }}
+            include:
+              - "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"
+              - "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log"
+            start_at: beginning # Include startup diagnostics.
+            include_file_path: true
+            retry_on_failure:
+              enabled: true
+              max_elapsed_time: 0
+            operators:
+              - type: container
+        processors:
+          transform:
+            log_statements:
+              - context: resource
+                statements:
+                  - set(attributes["service.instance.id"], attributes["k8s.pod.name"])
+                  - set(attributes["service.name"], "nktp-operator") where IsMatch(attributes["k8s.pod.name"], "^nktp-operator-")
+                  - set(attributes["service.name"], "nktp-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-daemonset-targetallocator-")
+                  - set(attributes["service.name"], "nktp-watchdog-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-watchdog-targetallocator-")
+                  - set(attributes["service.name"], "nktp-large-target-metrics-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-large-target-metrics-targetallocator-")
+                  - set(attributes["service.name"], "nktp-nodeless-metrics-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-nodeless-metrics-targetallocator-")
+        pipelines:
+          logs:
+            receivers: [file_log]
+            processors: [transform]
+            exporters: [{{ .forward }}]
 # END DEFAULT BLUEPRINTS
 
 # OTel workloads. Each workload uses the same structure:
@@ -2053,8 +2094,8 @@ daemonset:
           include: [/var/log/pods/*/*/*.log]
           exclude:
             - "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-collector-*_*/*/*.log" # Avoid duplicate logs already exported over OTLP.
-            - "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log" # Collected separately by file_log/targetallocator.
-            - "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log" # Collected separately by file_log/operator.
+            - "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log" # Collected separately by blueprint/nktp_component_logs.
+            - "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log" # Collected separately by blueprint/nktp_component_logs.
           start_at: end
           include_file_path: true
           retry_on_failure:
@@ -2102,26 +2143,8 @@ daemonset:
           resource:
             nvidia.telemetry.class: k8s.api.audit
             service.name: kube-apiserver
-        file_log/targetallocator:
+        blueprint/nktp_component_logs:
           storage: file_storage/log-checkpoints
-          include: ["/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log"]
-          start_at: beginning # Include allocator startup diagnostics.
-          include_file_path: true
-          retry_on_failure:
-            enabled: true
-            max_elapsed_time: 0
-          operators:
-            - type: container
-        file_log/operator:
-          storage: file_storage/log-checkpoints
-          include: ["/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"]
-          start_at: beginning # Include operator startup diagnostics.
-          include_file_path: true
-          retry_on_failure:
-            enabled: true
-            max_elapsed_time: 0
-          operators:
-            - type: container
         prometheus:
           config:
             # The Target Allocator supplies scrape jobs and targets from the local node.
@@ -2146,21 +2169,6 @@ daemonset:
             - key: k8s.node.name
               value: ${env:NODE_NAME}
               action: upsert
-        transform/targetallocator:
-          log_statements:
-            - context: resource
-              statements:
-                - set(attributes["service.instance.id"], attributes["k8s.pod.name"])
-                - set(attributes["service.name"], "nktp-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-daemonset-targetallocator-")
-                - set(attributes["service.name"], "nktp-watchdog-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-watchdog-targetallocator-")
-                - set(attributes["service.name"], "nktp-large-target-metrics-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-large-target-metrics-targetallocator-")
-                - set(attributes["service.name"], "nktp-nodeless-metrics-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-nodeless-metrics-targetallocator-")
-        transform/operator:
-          log_statements:
-            - context: resource
-              statements:
-                - set(attributes["service.name"], "nktp-operator")
-                - set(attributes["service.instance.id"], attributes["k8s.pod.name"])
       exporters:
         blueprint/otlp_gateway:
           queue_size: 67108864 # 64MiB for each signal, including in-flight payloads.
@@ -2203,13 +2211,9 @@ daemonset:
             receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit]
             processors: [memory_limiter, resource/node]
             exporters: [blueprint/otlp_gateway]
-          logs/targetallocator:
-            receivers: [file_log/targetallocator]
-            processors: [memory_limiter, resource/node, transform/targetallocator, redaction/basic_v1]
-            exporters: [blueprint/otlp_watchdog]
-          logs/operator:
-            receivers: [file_log/operator]
-            processors: [memory_limiter, resource/node, transform/operator, redaction/basic_v1]
+          logs/nktp:
+            receivers: [blueprint/nktp_component_logs]
+            processors: [memory_limiter, resource/node, redaction/basic_v1]
             exporters: [blueprint/otlp_watchdog]
           metrics:
             receivers: [prometheus, blueprint/kubelet_metrics, otlp]
