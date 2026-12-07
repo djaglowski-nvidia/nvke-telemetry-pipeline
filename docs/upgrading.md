@@ -73,9 +73,12 @@ to watchdog through `logs/nktp`, instead of `logs/targetallocator` and
 - To keep custom transform statements, such as one that sets a different
   `service.name`, define a transform processor with them and add it to the
   processor list of `logs/nktp`. It runs after the blueprint sets
-  `service.name` and `service.instance.id`.
+  `service.name` and `service.instance.id`. It sees both Operator and Target
+  Allocator records, so limit each statement to the records it is for, such as
+  with `where attributes["service.name"] == "nktp-operator"`.
 - To keep reader settings the blueprint has no parameter for, such as
-  `start_at`, keep the readers, transforms, and pipelines with all of their
+  `start_at`, or separate pipeline settings for the Operator and the Target
+  Allocators, keep the readers, transforms, and pipelines with all of their
   settings instead, and set `logs/nktp` to `null`.
 
 Read positions are stored under the reader's component ID, which changes, so on
