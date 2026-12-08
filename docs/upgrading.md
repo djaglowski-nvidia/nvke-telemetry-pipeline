@@ -58,7 +58,9 @@ unchanged. Before upgrading:
 - To keep one of those receivers, keep its complete definition, set its source
   to `null`, and list the receiver in each pipeline that used it. Do this for a
   receiver that a pipeline lists without the others, or for one with settings
-  the blueprint has no parameter for, such as the journal's `priority`.
+  the blueprint has no parameter for, such as the journal's `priority`. If you
+  keep all four, remove `blueprint/host_logs` from every receiver list rather
+  than setting all of their sources to `null`.
 
 Read positions are stored under each receiver's component ID, which changes, so
 on the first start after upgrading each receiver starts at the end of its source
