@@ -63,11 +63,12 @@ unchanged. Before upgrading:
   read, remove `blueprint/host_logs` from every receiver list instead of setting
   every source to `null`.
 
-Read positions are stored under each receiver's component ID, which changes, so
-on the first start after upgrading each receiver starts at the end of its source
-and skips entries written during the restart. The Collector's own metrics now
-name these receivers `journald/(rcv/host_logs)` and
-`file_log/<source>/(rcv/host_logs)`.
+Read positions are stored under each receiver's component ID. The blueprint's
+receivers have new IDs, so on the first start after upgrading each of them
+starts at the end of its source and skips entries written during the restart.
+Receivers you keep under their old IDs resume from their saved read positions.
+The Collector's own metrics now name the blueprint's receivers
+`journald/(rcv/host_logs)` and `file_log/<source>/(rcv/host_logs)`.
 
 ## Kubelet scrapes use a blueprint
 
