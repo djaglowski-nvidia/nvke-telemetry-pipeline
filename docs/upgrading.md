@@ -50,11 +50,15 @@ unchanged. Before upgrading:
   `file_log/host-auth`, `auditd` for `file_log/host-audit`, and
   `kube-api-audit`. To keep read positions in memory, set the blueprint's
   `storage` to `null`.
-- In every receiver list that names those receivers, such as one you replaced
-  for the node Collector's `logs` pipeline, list `blueprint/host_logs` instead.
-- To keep settings the blueprint has no parameter for, such as the journal's
-  `priority`, keep your complete receiver instead, set its source to `null`, and
-  list the receiver next to `blueprint/host_logs`.
+- Every pipeline that lists `blueprint/host_logs` receives all of the sources it
+  reads. Where a receiver list names all of those receivers that you use, such
+  as one you replaced for the node Collector's `logs` pipeline, list
+  `blueprint/host_logs` instead, and set the sources of any you don't use to
+  `null`.
+- To keep one of those receivers, keep its complete definition, set its source
+  to `null`, and list the receiver in each pipeline that used it. Do this for a
+  receiver that a pipeline lists without the others, or for one with settings
+  the blueprint has no parameter for, such as the journal's `priority`.
 
 Read positions are stored under each receiver's component ID, which changes, so
 on the first start after upgrading each receiver starts at the end of its source
