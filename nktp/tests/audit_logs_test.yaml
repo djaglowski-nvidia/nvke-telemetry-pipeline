@@ -85,7 +85,7 @@ tests:
       - equal:
           path: spec.config.service.pipelines.logs
           value:
-            receivers: [file_log, forward/rcv/host_logs, otlp]
+            receivers: [forward/rcv/pod_logs, forward/rcv/host_logs, otlp]
             processors: [memory_limiter, resource/node]
             exporters: [forward/exp/otlp_gateway]
       - equal:

@@ -76,7 +76,7 @@ tests:
           path: spec.volumeMounts
           count: 10
       - notExists:
-          path: spec.config.receivers["file_log"].storage
+          path: spec.config.receivers["file_log/(rcv/pod_logs)"].storage
       - notExists:
           path: spec.config.receivers["file_log/auth/(rcv/host_logs)"].storage
       - notExists:

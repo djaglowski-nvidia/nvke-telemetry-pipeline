@@ -139,6 +139,7 @@ tests:
             forward/rcv/host_logs: {}
             forward/rcv/kubelet_metrics: {}
             forward/rcv/nktp_component_logs: {}
+            forward/rcv/pod_logs: {}
       - equal:
           path: spec.config.service.pipelines["logs/(exp/otlp_watchdog)"]
           value:
@@ -451,3 +452,38 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'host_logs: sources must keep at least one source'
+
+  - it: merges pod_logs' named exclusions with its defaults, in name order
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/pod_logs.exclude:
+        batch_jobs: /var/log/pods/batch_*/*/*.log
+        nktp_collectors: /var/log/pods/${env:POD_NAMESPACE}_nktp-*-collector-*_*/otc-container/*.log
+        nktp_operator: null
+    asserts:
+      - equal:
+          path: spec.config.receivers["file_log/(rcv/pod_logs)"].exclude
+          value:
+            - /var/log/pods/batch_*/*/*.log
+            - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-collector-*_*/otc-container/*.log
+            - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log
+
+  - it: omits pod_logs' exclude setting when every exclusion is null
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/pod_logs.exclude:
+        nktp_collectors: null
+        nktp_operator: null
+        nktp_target_allocators: null
+    asserts:
+      - notExists:
+          path: spec.config.receivers["file_log/(rcv/pod_logs)"].exclude
+
+  - it: keeps pod_logs' default include when include is empty
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/pod_logs.include: []
+    asserts:
+      - equal:
+          path: spec.config.receivers["file_log/(rcv/pod_logs)"].include
+          value: [/var/log/pods/*/*/*.log]

@@ -64,7 +64,7 @@ func TestNodeLogCheckpoints(t *testing.T) {
 				// Apply this configuration before priming the readers.
 				require.NoError(t, stopCollector(checkCtx))
 				config := runtime.DeepCopyJSONValue(originalConfig).(map[string]interface{})
-				for _, receiver := range []string{"file_log", "journald/(rcv/host_logs)"} {
+				for _, receiver := range []string{"file_log/(rcv/pod_logs)", "journald/(rcv/host_logs)"} {
 					unstructured.RemoveNestedField(config, "receivers", receiver, "storage")
 					require.NoError(t, unstructured.SetNestedField(config, "end", "receivers", receiver, "start_at"))
 				}

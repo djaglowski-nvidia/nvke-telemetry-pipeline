@@ -1,0 +1,63 @@
+blueprints:
+  receivers:
+    pod_logs:
+      version: 0.1.0
+      description: |
+        Reads container logs from /var/log/pods on the node, parses their container
+        format and Pod metadata, and sets nvidia.telemetry.class to k8s.control_plane
+        for Kubernetes control plane Pods in kube-system. Requires the /var/log/pods
+        mount and, for the default exclusions, the POD_NAMESPACE environment variable.
+        Use it in a logs pipeline.
+        Parameters:
+          storage (optional): the storage extension that keeps read positions across restarts. Without it, each restart starts at the end of each file and skips entries written while the Collector was down.
+          include (optional): the files to read. A non-empty list replaces the default, [/var/log/pods/*/*/*.log].
+          exclude (optional): files to skip, as a map from a name to a path. A new name adds a path, a default's name replaces it, and null or an empty path removes it. The defaults skip NKTP's own Pods in POD_NAMESPACE: nktp_collectors, whose logs the Collectors send over OTLP, and nktp_operator and nktp_target_allocators, which nktp_component_logs reads.
+          operators (optional): operators to run after the container parser and the control plane classification, such as [{type: json_parser}].
+      template: |
+        {{- $exclude := dict
+              "nktp_collectors" "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-collector-*_*/*/*.log"
+              "nktp_operator" "/var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log"
+              "nktp_target_allocators" "/var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log" }}
+        {{- range $name, $path := .values.exclude }}
+        {{- if $path }}
+        {{- $_ := set $exclude $name $path }}
+        {{- else }}
+        {{- $_ := unset $exclude $name }}
+        {{- end }}
+        {{- end }}
+        receivers:
+          file_log:
+            {{- with .values.storage }}
+            storage: {{ toJson . }}
+            {{- end }}
+            include: {{ .values.include | default (list "/var/log/pods/*/*/*.log") | toJson }}
+            {{- with $exclude }}
+            exclude:
+              {{- range . }}
+              - {{ toJson . }}
+              {{- end }}
+            {{- end }}
+            start_at: end
+            include_file_path: true
+            retry_on_failure: {enabled: true, max_elapsed_time: 0}
+            operators:
+              - type: container
+              # Classify the reader's own entries instead of reading the same
+              # control plane files a second time.
+              - id: classify-control-plane
+                type: add
+                if: >-
+                  resource["k8s.namespace.name"] == "kube-system" &&
+                  ((resource["k8s.container.name"] == "kube-apiserver" && resource["k8s.pod.name"] matches "^kube-apiserver-") ||
+                  (resource["k8s.container.name"] == "kube-controller-manager" && resource["k8s.pod.name"] matches "^kube-controller-manager-") ||
+                  (resource["k8s.container.name"] == "kube-scheduler" && resource["k8s.pod.name"] matches "^kube-scheduler-") ||
+                  (resource["k8s.container.name"] == "etcd" && resource["k8s.pod.name"] matches "^etcd-"))
+                field: resource["nvidia.telemetry.class"]
+                value: k8s.control_plane
+              {{- range .values.operators }}
+              - {{ toJson . }}
+              {{- end }}
+        pipelines:
+          logs:
+            receivers: [file_log]
+            exporters: [{{ .forward }}]

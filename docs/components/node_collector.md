@@ -16,7 +16,11 @@ sending from another namespace.
 ## Pod logs and metrics
 
 The DaemonSet reads pod logs from `/var/log/pods` and sends them to the logs
-gateway. A dedicated Target Allocator assigns monitored metric endpoints only
+gateway. To change the files it reads or skips, or to parse records further,
+set `include`, `exclude`, or `operators` under
+`daemonset.otelcol.config.receivers.blueprint/pod_logs`.
+
+A dedicated Target Allocator assigns monitored metric endpoints only
 to collectors on the same node. Metrics go to
 `dns:///nktp-gateway-metrics-collector-headless:4317` over OTLP/gRPC, which requires the metrics gateway.
 Per-process host metrics are not collected by default. Node exporter provides

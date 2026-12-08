@@ -218,7 +218,7 @@ func logComponentLogsDiagnostics(ctx context.Context, t *testing.T, client klien
 				if component == "" {
 					component = result.Metric["exporter"]
 				}
-				if component != "file_log" && component != "file_log/kube-api-audit/(rcv/host_logs)" && component != "otlp" && component != "otlp_grpc" && component != "otlp_http" && component != "otlp_http/logs" {
+				if component != "file_log/(rcv/pod_logs)" && component != "file_log/kube-api-audit/(rcv/host_logs)" && component != "otlp" && component != "otlp_grpc" && component != "otlp_http" && component != "otlp_http/logs" {
 					continue
 				}
 				name := strings.NewReplacer(

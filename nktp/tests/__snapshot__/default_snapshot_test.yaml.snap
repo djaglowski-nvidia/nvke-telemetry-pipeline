@@ -882,6 +882,7 @@ matches the snapshot with default values:
           forward/rcv/host_logs: {}
           forward/rcv/kubelet_metrics: {}
           forward/rcv/nktp_component_logs: {}
+          forward/rcv/pod_logs: {}
         exporters:
           otlp_grpc/(exp/otlp_watchdog):
             endpoint: nktp-watchdog-collector:4317
@@ -1012,11 +1013,23 @@ matches the snapshot with default values:
                   - set(attributes["service.name"], "nktp-large-target-metrics-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-large-target-metrics-targetallocator-")
                   - set(attributes["service.name"], "nktp-nodeless-metrics-targetallocator") where IsMatch(attributes["k8s.pod.name"], "^nktp-nodeless-metrics-targetallocator-")
         receivers:
-          file_log:
+          file_log/(rcv/nktp_component_logs):
+            include:
+              - /var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log
+              - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log
+            include_file_path: true
+            operators:
+              - type: container
+            retry_on_failure:
+              enabled: true
+              max_elapsed_time: 0
+            start_at: beginning
+            storage: file_storage/log-checkpoints
+          file_log/(rcv/pod_logs):
             exclude:
               - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-collector-*_*/*/*.log
-              - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log
               - /var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log
+              - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log
             include:
               - /var/log/pods/*/*/*.log
             include_file_path: true
@@ -1031,18 +1044,6 @@ matches the snapshot with default values:
               enabled: true
               max_elapsed_time: 0
             start_at: end
-            storage: file_storage/log-checkpoints
-          file_log/(rcv/nktp_component_logs):
-            include:
-              - /var/log/pods/${env:POD_NAMESPACE}_nktp-operator-*_*/manager/*.log
-              - /var/log/pods/${env:POD_NAMESPACE}_nktp-*-targetallocator-*_*/ta-container/*.log
-            include_file_path: true
-            operators:
-              - type: container
-            retry_on_failure:
-              enabled: true
-              max_elapsed_time: 0
-            start_at: beginning
             storage: file_storage/log-checkpoints
           file_log/auditd/(rcv/host_logs):
             include:
@@ -1257,7 +1258,7 @@ matches the snapshot with default values:
                 - memory_limiter
                 - resource/node
               receivers:
-                - file_log
+                - forward/rcv/pod_logs
                 - forward/rcv/host_logs
                 - otlp
             logs/(exp/otlp_gateway):
@@ -1287,6 +1288,11 @@ matches the snapshot with default values:
                 - transform/(rcv/nktp_component_logs)
               receivers:
                 - file_log/(rcv/nktp_component_logs)
+            logs/(rcv/pod_logs):
+              exporters:
+                - forward/rcv/pod_logs
+              receivers:
+                - file_log/(rcv/pod_logs)
             logs/nktp:
               exporters:
                 - forward/exp/otlp_watchdog

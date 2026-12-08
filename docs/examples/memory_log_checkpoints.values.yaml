@@ -80,7 +80,7 @@ daemonset:
       extensions:
         file_storage/log-checkpoints: null
       receivers:
-        file_log:
+        blueprint/pod_logs:
           storage: null
         blueprint/host_logs:
           storage: null

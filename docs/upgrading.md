@@ -120,6 +120,32 @@ the first start after upgrading each node Collector rereads these logs and sends
 them to watchdog again. The Collector's own metrics now name the reader
 `file_log/(rcv/nktp_component_logs)`.
 
+## Pod logs use a blueprint
+
+**ACTION REQUIRED:** The node Collector now reads pod logs through
+`receivers.blueprint/pod_logs` instead of the `file_log` receiver. The records
+are unchanged. Before upgrading:
+
+- Move overrides of `file_log` to the
+  [blueprint's parameters](../blueprints/receivers/pod_logs.yaml), then remove
+  them. `include` works as before. `exclude` is now a map from a name to a
+  path: give each of your paths a name, and set a default's name to `null` to
+  stop skipping it. `operators` now lists only the operators to add after the
+  container parser and the control plane classification. To keep read
+  positions in memory, set `storage` to `null`.
+- In every receiver list that names `file_log`, such as one you replaced for
+  the node Collector's `logs` pipeline, list `blueprint/pod_logs` instead.
+- To keep settings the blueprint has no parameter for, such as `start_at` or
+  operators that must run before or instead of the default ones, keep your
+  complete `file_log` receiver instead, and list it in place of
+  `blueprint/pod_logs` in every receiver list.
+
+Read positions are stored under each receiver's component ID. The blueprint's
+receiver has a new ID, so on the first start after upgrading it starts at the
+end of each file and skips entries written during the restart. A `file_log`
+receiver you keep resumes from its saved read positions. The Collector's own
+metrics now name the blueprint's receiver `file_log/(rcv/pod_logs)`.
+
 ## Exporters to watchdog use a blueprint
 
 **ACTION REQUIRED:** Sidecars other than the watchdog's now declare
