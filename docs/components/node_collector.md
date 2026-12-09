@@ -43,7 +43,8 @@ See [Configure node log checkpoints](../guides/configure_daemonset_log_checkpoin
 for storage requirements and the memory-only alternative.
 
 Override `root_path`, `journalctl_path`, and `directory` under
-`daemonset.otelcol.config.receivers.journald` for a different host layout.
+`daemonset.otelcol.config.receivers.blueprint/host_logs.sources.journald`
+for a different host layout.
 Update `daemonset.kubernetes.volumes` and `volumeMounts` to match, retaining
 the other mounts when replacing either list. For runtime journals, add a
 `/run/log/journal` host volume mounted at `/hostfs/run/log/journal` and set the
@@ -70,6 +71,12 @@ use in routing rules.
 Other locally collected logs remain unclassified. All journal records use
 `journald` as `service.name`. Shared authentication files use `auth`. Service
 names reach the logs gateway alongside the classification.
+
+To read the authentication, auditd, or API audit files from other paths, such
+as the API server's `audit-log-path`, set `include` for the `auth`, `auditd`, or
+`kube-api-audit` source under
+`daemonset.otelcol.config.receivers.blueprint/host_logs.sources`. Set a source
+to `null` to stop reading it.
 
 ## Self-telemetry
 

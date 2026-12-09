@@ -82,15 +82,9 @@ daemonset:
       receivers:
         file_log:
           storage: null
-        file_log/host-auth:
-          storage: null
-        file_log/host-audit:
-          storage: null
-        file_log/kube-api-audit:
+        blueprint/host_logs:
           storage: null
         blueprint/nktp_component_logs:
-          storage: null
-        journald:
           storage: null
       service:
         extensions: [health_check]

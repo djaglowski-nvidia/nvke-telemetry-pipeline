@@ -273,6 +273,89 @@ blueprints:
             exporters: [otlp_grpc]
           {{- end }}
   receivers:
+    host_logs:
+      version: 0.1.0
+      description: |
+        Reads the node's journal and its authentication, auditd, and Kubernetes API
+        audit log files, and sets each record's service.name and nvidia.telemetry.class
+        by source. Requires the host paths mounted under /hostfs and the SYS_CHROOT
+        capability for the host's journalctl, which NKTP's node Collector provides.
+        Use it in a logs pipeline.
+        Parameters:
+          storage (optional): the storage extension that keeps read positions across restarts. Without it, each restart starts at the end of each source and skips entries written while the Collector was down.
+          sources (optional): settings for each source, as a map from a source name to its settings. A non-empty setting replaces its default, and null stops reading the source. The sources, with their settings and defaults, are:
+            journald: root_path (/hostfs), journalctl_path (/usr/bin/journalctl), and directory (/var/log/journal, relative to root_path).
+            auth: include ([/hostfs/var/log/auth.log, /hostfs/var/log/secure]).
+            auditd: include ([/hostfs/var/log/audit/audit.log]).
+            kube-api-audit: include ([/hostfs/var/log/kubernetes/audit/audit.log]), which must match the API server's audit-log-path.
+      template: |
+        {{- $values := .values }}
+        {{- $sources := dict
+              "journald" (dict "root_path" "/hostfs" "journalctl_path" "/usr/bin/journalctl" "directory" "/var/log/journal")
+              "auth" (dict "include" (list "/hostfs/var/log/auth.log" "/hostfs/var/log/secure"))
+              "auditd" (dict "include" (list "/hostfs/var/log/audit/audit.log"))
+              "kube-api-audit" (dict "include" (list "/hostfs/var/log/kubernetes/audit/audit.log")) }}
+        {{- range $name, $settings := $values.sources }}
+        {{- $source := required (printf "host_logs: sources has no %s source. The sources are auditd, auth, journald, and kube-api-audit." $name) (index $sources $name) }}
+        {{- if eq (printf "%T" $settings) "<nil>" }}
+        {{- $_ := unset $sources $name }}
+        {{- end }}
+        {{- range $key, $value := $settings }}
+        {{- $_ := required (printf "host_logs: the %s source has no %s setting." $name $key) (index $source $key) }}
+        {{- with $value }}
+        {{- $_ := set $source $key . }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- if not $sources }}
+        {{- fail "host_logs: sources must keep at least one source. To stop reading host logs, remove blueprint/host_logs from the pipeline." }}
+        {{- end }}
+        {{- $resources := dict
+              "auth" (dict "nvidia.telemetry.class" "system.auth" "service.name" "auth")
+              "auditd" (dict "nvidia.telemetry.class" "system.audit" "service.name" "auditd")
+              "kube-api-audit" (dict "nvidia.telemetry.class" "k8s.api.audit" "service.name" "kube-apiserver") }}
+        receivers:
+          {{- range $name, $source := $sources }}
+          {{- if eq $name "journald" }}
+          journald:
+            {{- with $values.storage }}
+            storage: {{ toJson . }}
+            {{- end }}
+            root_path: {{ toJson $source.root_path }}
+            journalctl_path: {{ toJson $source.journalctl_path }}
+            directory: {{ toJson $source.directory }}
+            start_at: end
+            priority: info
+            retry_on_failure: {enabled: true, max_elapsed_time: 0}
+            operators:
+              - id: identify-journal-producer
+                type: add
+                field: resource["service.name"]
+                value: journald
+              - id: classify-host-auth
+                type: add
+                if: 'body.SYSLOG_IDENTIFIER == "sshd" || body.SYSLOG_IDENTIFIER == "sudo"'
+                field: resource["nvidia.telemetry.class"]
+                value: system.auth
+          {{- else }}
+          file_log/{{ $name }}:
+            {{- with $values.storage }}
+            storage: {{ toJson . }}
+            {{- end }}
+            include: {{ toJson $source.include }}
+            start_at: end
+            include_file_path: true
+            retry_on_failure: {enabled: true, max_elapsed_time: 0}
+            resource: {{ toJson (index $resources $name) }}
+          {{- end }}
+          {{- end }}
+        pipelines:
+          logs:
+            receivers:
+              {{- range $name, $_ := $sources }}
+              - {{ if eq $name "journald" }}journald{{ else }}file_log/{{ $name }}{{ end }}
+              {{- end }}
+            exporters: [{{ .forward }}]
     kubelet_metrics:
       version: 0.1.0
       description: |
@@ -2069,26 +2152,8 @@ daemonset:
               endpoint: 0.0.0.0:4317
             http:
               endpoint: 0.0.0.0:4318
-        journald:
+        blueprint/host_logs:
           storage: file_storage/log-checkpoints
-          root_path: /hostfs
-          journalctl_path: /usr/bin/journalctl
-          directory: /var/log/journal # Relative to root_path. Override for nodes using runtime journals.
-          start_at: end
-          priority: info
-          retry_on_failure:
-            enabled: true
-            max_elapsed_time: 0
-          operators:
-            - id: identify-journal-producer
-              type: add
-              field: resource["service.name"]
-              value: journald
-            - id: classify-host-auth
-              type: add
-              if: 'body.SYSLOG_IDENTIFIER == "sshd" || body.SYSLOG_IDENTIFIER == "sudo"'
-              field: resource["nvidia.telemetry.class"]
-              value: system.auth
         file_log:
           storage: file_storage/log-checkpoints
           include: [/var/log/pods/*/*/*.log]
@@ -2115,34 +2180,6 @@ daemonset:
                 (resource["k8s.container.name"] == "etcd" && resource["k8s.pod.name"] matches "^etcd-"))
               field: resource["nvidia.telemetry.class"]
               value: k8s.control_plane
-        file_log/host-auth:
-          storage: file_storage/log-checkpoints
-          include: [/hostfs/var/log/auth.log, /hostfs/var/log/secure]
-          start_at: end
-          include_file_path: true
-          retry_on_failure: {enabled: true, max_elapsed_time: 0}
-          resource:
-            nvidia.telemetry.class: system.auth
-            service.name: auth
-        file_log/host-audit:
-          storage: file_storage/log-checkpoints
-          include: [/hostfs/var/log/audit/audit.log]
-          start_at: end
-          include_file_path: true
-          retry_on_failure: {enabled: true, max_elapsed_time: 0}
-          resource:
-            nvidia.telemetry.class: system.audit
-            service.name: auditd
-        file_log/kube-api-audit:
-          storage: file_storage/log-checkpoints
-          # Must match the API server's audit-log-path on the node.
-          include: [/hostfs/var/log/kubernetes/audit/audit.log]
-          start_at: end
-          include_file_path: true
-          retry_on_failure: {enabled: true, max_elapsed_time: 0}
-          resource:
-            nvidia.telemetry.class: k8s.api.audit
-            service.name: kube-apiserver
         blueprint/nktp_component_logs:
           storage: file_storage/log-checkpoints
         prometheus:
@@ -2208,7 +2245,7 @@ daemonset:
                       endpoint: http://127.0.0.1:4319
         pipelines:
           logs:
-            receivers: [file_log, journald, otlp, file_log/host-auth, file_log/host-audit, file_log/kube-api-audit]
+            receivers: [file_log, blueprint/host_logs, otlp]
             processors: [memory_limiter, resource/node]
             exporters: [blueprint/otlp_gateway]
           logs/nktp:

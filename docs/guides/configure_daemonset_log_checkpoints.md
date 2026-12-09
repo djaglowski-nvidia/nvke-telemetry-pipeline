@@ -27,8 +27,8 @@ Collector. To change the host location, edit `hostPath.path` on the
 `log-checkpoints` entry in `daemonset.kubernetes.volumes`; the container mount
 and extension directory can remain unchanged.
 
-The `file_log` and `journald` receivers reference `file_storage/log-checkpoints`
-through their `storage` settings. The extension is
+The `file_log` receiver and `blueprint/host_logs` reference
+`file_storage/log-checkpoints` through their `storage` settings. The extension is
 registered alongside `health_check` in
 `daemonset.otelcol.config.service.extensions`. Include a `storage` reference
 when adding a log reader.

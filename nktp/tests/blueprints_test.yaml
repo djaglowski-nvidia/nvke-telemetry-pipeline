@@ -136,6 +136,7 @@ tests:
           value:
             forward/exp/otlp_gateway: {}
             forward/exp/otlp_watchdog: {}
+            forward/rcv/host_logs: {}
             forward/rcv/kubelet_metrics: {}
             forward/rcv/nktp_component_logs: {}
       - equal:
@@ -384,3 +385,69 @@ tests:
       - equal:
           path: spec.config.receivers["prometheus/(rcv/kubelet_metrics)"].config.scrape_configs[0].tls_config
           value: {}
+
+  - it: replaces host_logs' non-empty source settings and stops reading a null source
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources:
+        journald: {journalctl_path: /bin/journalctl}
+        auth: {}
+        auditd: {include: null}
+        kube-api-audit: null
+    asserts:
+      - equal:
+          path: spec.config.receivers["journald/(rcv/host_logs)"].journalctl_path
+          value: /bin/journalctl
+      - equal:
+          path: spec.config.receivers["journald/(rcv/host_logs)"].directory
+          value: /var/log/journal
+      - equal:
+          path: spec.config.receivers["file_log/auth/(rcv/host_logs)"].include
+          value: [/hostfs/var/log/auth.log, /hostfs/var/log/secure]
+      - equal:
+          path: spec.config.receivers["file_log/auditd/(rcv/host_logs)"].include
+          value: [/hostfs/var/log/audit/audit.log]
+      - notExists:
+          path: spec.config.receivers["file_log/kube-api-audit/(rcv/host_logs)"]
+      - equal:
+          path: spec.config.service.pipelines["logs/(rcv/host_logs)"].receivers
+          value: [file_log/auditd/(rcv/host_logs), file_log/auth/(rcv/host_logs), journald/(rcv/host_logs)]
+
+  - it: stops reading the journal when host_logs' journald source is null
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources.journald: null
+    asserts:
+      - notExists:
+          path: spec.config.receivers["journald/(rcv/host_logs)"]
+      - equal:
+          path: spec.config.service.pipelines["logs/(rcv/host_logs)"].receivers
+          value: [file_log/auditd/(rcv/host_logs), file_log/auth/(rcv/host_logs), file_log/kube-api-audit/(rcv/host_logs)]
+
+  - it: rejects a host_logs source that does not exist
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources.syslog: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'host_logs: sources has no syslog source'
+
+  - it: rejects a setting that a host_logs source does not have
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources.auth.directory: /var/log
+    asserts:
+      - failedTemplate:
+          errorPattern: 'host_logs: the auth source has no directory setting'
+
+  - it: rejects host_logs with every source removed
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.receivers.blueprint/host_logs.sources:
+        journald: null
+        auth: null
+        auditd: null
+        kube-api-audit: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'host_logs: sources must keep at least one source'

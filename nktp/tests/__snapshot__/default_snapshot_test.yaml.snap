@@ -879,6 +879,7 @@ matches the snapshot with default values:
         connectors:
           forward/exp/otlp_gateway: {}
           forward/exp/otlp_watchdog: {}
+          forward/rcv/host_logs: {}
           forward/rcv/kubelet_metrics: {}
           forward/rcv/nktp_component_logs: {}
         exporters:
@@ -1043,7 +1044,7 @@ matches the snapshot with default values:
               max_elapsed_time: 0
             start_at: beginning
             storage: file_storage/log-checkpoints
-          file_log/host-audit:
+          file_log/auditd/(rcv/host_logs):
             include:
               - /hostfs/var/log/audit/audit.log
             include_file_path: true
@@ -1055,7 +1056,7 @@ matches the snapshot with default values:
               max_elapsed_time: 0
             start_at: end
             storage: file_storage/log-checkpoints
-          file_log/host-auth:
+          file_log/auth/(rcv/host_logs):
             include:
               - /hostfs/var/log/auth.log
               - /hostfs/var/log/secure
@@ -1068,7 +1069,7 @@ matches the snapshot with default values:
               max_elapsed_time: 0
             start_at: end
             storage: file_storage/log-checkpoints
-          file_log/kube-api-audit:
+          file_log/kube-api-audit/(rcv/host_logs):
             include:
               - /hostfs/var/log/kubernetes/audit/audit.log
             include_file_path: true
@@ -1080,7 +1081,7 @@ matches the snapshot with default values:
               max_elapsed_time: 0
             start_at: end
             storage: file_storage/log-checkpoints
-          journald:
+          journald/(rcv/host_logs):
             directory: /var/log/journal
             journalctl_path: /usr/bin/journalctl
             operators:
@@ -1257,11 +1258,8 @@ matches the snapshot with default values:
                 - resource/node
               receivers:
                 - file_log
-                - journald
+                - forward/rcv/host_logs
                 - otlp
-                - file_log/host-auth
-                - file_log/host-audit
-                - file_log/kube-api-audit
             logs/(exp/otlp_gateway):
               exporters:
                 - otlp_grpc/logs/(exp/otlp_gateway)
@@ -1274,6 +1272,14 @@ matches the snapshot with default values:
                 - otlp_grpc/(exp/otlp_watchdog)
               receivers:
                 - forward/exp/otlp_watchdog
+            logs/(rcv/host_logs):
+              exporters:
+                - forward/rcv/host_logs
+              receivers:
+                - file_log/auditd/(rcv/host_logs)
+                - file_log/auth/(rcv/host_logs)
+                - journald/(rcv/host_logs)
+                - file_log/kube-api-audit/(rcv/host_logs)
             logs/(rcv/nktp_component_logs):
               exporters:
                 - forward/rcv/nktp_component_logs
